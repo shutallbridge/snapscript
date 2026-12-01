@@ -4,3 +4,7 @@ node = "24.18.1"
 pnpm = "11.7.0"
 uv = "0.13.6"
 "npm:@sentry/dotagents" = "latest"
+
+[tasks.setup]
+description = "Install project dependencies"
+run = "dotagents --project install && pnpm install --frozen-lockfile && pnpm -r build && (cd python && uv sync --all-packages)"
