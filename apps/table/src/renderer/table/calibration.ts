@@ -62,7 +62,7 @@ export function drawCalibration(g: CanvasRenderingContext2D, geometry: TableGeom
   g.textBaseline = "top";
   view.lines.forEach((line, i) => {
     g.fillStyle = line.startsWith("That didn't work") ? ERROR : TEXT;
-    g.fillText(line, geometry.workArea.width / 2, 120 + i * TEXT_PX * 1.5 * PX);
+    g.fillText(line, geometry.workArea.x + geometry.workArea.width / 2, 120 + i * TEXT_PX * 1.5 * PX);
   });
   g.restore();
 }

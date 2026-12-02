@@ -138,9 +138,9 @@ export function bar(
   avoid: BarAvoid = null,
 ): void {
   if (items.length === 0) return;
-  const { width, height } = geometry.workArea;
-  let [from, to] = [BAR_SIDE, width - BAR_SIDE];
-  if (avoid && avoid.left < width / 2) from = Math.max(from, avoid.right + BAR_GAP);
+  const { x: start, width, height } = geometry.workArea;
+  let [from, to] = [start + BAR_SIDE, start + width - BAR_SIDE];
+  if (avoid && avoid.left < start + width / 2) from = Math.max(from, avoid.right + BAR_GAP);
   else if (avoid) to = Math.min(to, avoid.left - BAR_GAP);
   const mid = (from + to) / 2;
   const maxW = Math.min(to - from, BAR_MAX);

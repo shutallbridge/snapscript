@@ -3,13 +3,13 @@ import { describe, expect, test } from "vitest";
 import { createSession } from "../src/session.ts";
 import type { TableCard } from "@snapscript/table-reader";
 import { confetti, lay, libraryErrors, libraryMarker, markerZone, overlap, printsOf, stuckAt } from "./feedback-helpers.ts";
-import { card, DEFINE, DIVIDE, GET, layout, marker, NUM, ON_LOAD, PRINT, project, runErrors, table, U } from "./session-helpers.ts";
+import { card, DEFINE, DIVIDE, GET, layout, marker, NUM, ON_LOAD, PRINT, project, runErrors, table, U, sketchSize } from "./session-helpers.ts";
 
 const CIRCLE = libraryMarker("circle");
 
 describe("a check error", () => {
   test("[call(p5.circle)][num{20}] lights the circle card, with badge E1 in its gutter and its message in the bottom bar", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [ON_LOAD], [[CIRCLE], [NUM, "20"]])) });
     const { feedback } = session.scene;
     expect(feedback.lit.map((l) => l.card)).toEqual([{ track: 2 }]);
@@ -23,7 +23,7 @@ const REPEAT = marker("[repeat]");
 
 describe("the gutter", () => {
   test("a recognised strip head gets a green dot; a skipped line and a detached card a crossed-out grey one", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     const state = table(0, ...lay(1, 60, 60, [ON_LOAD], [[SET, "x"]], [[PRINT], [NUM, "1"]]), card(9, NUM, 60, 300, "5"));
     session.handle({ type: "table", now: 0, state });
     const gutters = session.scene.feedback.gutters.map(({ track, dot, badges }) => ({ track, dot, badges }));
@@ -35,7 +35,7 @@ describe("the gutter", () => {
   });
 
   test("badges go in program order: lines top to bottom, then along each line", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     // The lower strip is laid first, so it comes first in the buffer.
     const lower = lay(1, 30, 240, [DEFINE, "f"], [[PRINT], [GET, "a"], [GET, "b"]]);
     const upper = lay(10, 200, 60, [DEFINE, "g"], [[PRINT], [GET, "c"]]);
@@ -52,7 +52,7 @@ describe("the gutter", () => {
   });
 
   test("its marks sit left of the line's first card, which is where it's drawn from", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [ON_LOAD], [[PRINT], [NUM, "1"]])) });
     expect(session.scene.feedback.gutters[0]!.at).toEqual({ x: 60, y: 60, angle: 0, width: 3 * U, height: U });
   });
@@ -60,7 +60,7 @@ describe("the gutter", () => {
 
 describe("a follow-on error", () => {
   test("names the badge of the skipped line it comes from", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [ON_LOAD], [[SET, "x"]], [[PRINT], [GET, "x"]])) });
     expect(session.scene.feedback.errorBar).toEqual([
       { badge: "E1", text: "SyntaxError: [set{x}to] needs a value" },
@@ -71,7 +71,7 @@ describe("a follow-on error", () => {
 
 describe("table errors light their card, with a badge and a message", () => {
   test("a card whose handwriting can't be read", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     const cards = lay(1, 60, 60, [ON_LOAD], [[PRINT], [NUM]]);
     cards[2]!.hw = { state: "read error" };
     session.handle({ type: "table", now: 0, state: table(0, ...cards) });
@@ -82,7 +82,7 @@ describe("table errors light their card, with a badge and a message", () => {
   });
 
   test("a card the table doesn't know", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [ON_LOAD], [[PRINT], [999]])) });
     const { lit, errorBar, gutters } = session.scene.feedback;
     expect(lit.map((l) => l.card)).toEqual([{ track: 3 }]);
@@ -91,7 +91,7 @@ describe("table errors light their card, with a badge and a message", () => {
   });
 
   test("a frozen sketch lights the card it is stuck at, after 3 s", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     const start = session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [ON_LOAD], [[REPEAT], [NUM, "1000000000"]])) }).sketch[0];
     if (start?.type !== "start") throw new Error("no run started");
     expect(session.handle({ type: "tick", now: 3 }).sketch).toEqual([{ type: "kill process" }]);
@@ -103,7 +103,7 @@ describe("table errors light their card, with a badge and a message", () => {
   });
 
   test("a library error lights the card that called into the library", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     const state = table(0, ...lay(1, 60, 60, [ON_LOAD], [[CIRCLE], [NUM, "1"], [NUM, "2"], [NUM, "3"]]));
     const start = session.handle({ type: "table", now: 0, state }).sketch[0];
     if (start?.type !== "start") throw new Error("no run started");
@@ -117,7 +117,7 @@ describe("table errors light their card, with a badge and a message", () => {
 
 describe("a runtime error", () => {
   test("lights the card where it happened, and the run is shown with what it drew, not killed", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     const start = session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [ON_LOAD], [[PRINT], [NUM, "1"], [DIVIDE], [NUM, "0"]])) }).sketch[0];
     if (start?.type !== "start") throw new Error("no run started");
     const [error] = runErrors(start.js);
@@ -132,7 +132,7 @@ describe("a runtime error", () => {
 
 describe("nothing lit covers a marker zone", () => {
   test("every card's marker zone is kept clear, and a lit face never takes in its own card's", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     // A detached [num{5}] lies half over the circle card's face, its marker zone on it.
     const cards = [...lay(1, 60, 60, [ON_LOAD], [[CIRCLE], [NUM, "20"]]), card(9, NUM, 85, 95, "5")];
     session.handle({ type: "table", now: 0, state: table(0, ...cards) });
@@ -148,7 +148,7 @@ describe("nothing lit covers a marker zone", () => {
 describe("print output", () => {
   /** A session running `[call(print)][num{7}]`, with its output sent, and `more` cards on the table too. */
   function printing(...more: TableCard[]) {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     const cards = lay(1, 60, 60, [ON_LOAD], [[PRINT], [NUM, "7"]]);
     const start = session.handle({ type: "table", now: 0, state: table(0, ...cards, ...more) }).sketch[0];
     if (start?.type !== "start") throw new Error("no run started");

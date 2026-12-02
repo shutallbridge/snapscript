@@ -2,6 +2,7 @@
 // menu, kept in a file on the Pi across restarts (settings-file.ts). The session's timings aren't
 // here: they are the rig's to tune in code, as the reader's thresholds are. No Node here: the table
 // view reads the defaults too.
+import { workAreaEdges } from "./layout.ts";
 
 export type CornerName = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 export type CornerAction = "none" | "help";
@@ -13,6 +14,8 @@ export interface TableSettings {
   fullScreen: boolean;
   /** Windows: where the sketch's canvas sits in its window. */
   sketchAt: "centre" | "top-left";
+  /** Windows: the work area's share of the picture's width, in sixteenths (12 to 16), centred (#207). */
+  workAreaSixteenths: number;
   /** Corners: what each corner does when a card is laid in it. */
   corners: Record<CornerName, CornerAction>;
   /** Textbook pages: the dark band cut out round a page, in mm. */
@@ -29,12 +32,21 @@ export const defaultTableSettings: TableSettings = {
   splitPercent: 50,
   fullScreen: false,
   sketchAt: "centre",
+  workAreaSixteenths: 16,
   corners: { "top-left": "none", "top-right": "none", "bottom-left": "help", "bottom-right": "none" },
   pageBandMm: 5,
   textPx: 16,
   codingSpaceGrey: 12,
   readBack: false,
 };
+
+/** What a row's text may need besides its value: the picture's shape and its scale. */
+export interface RowContext {
+  /** The projector picture's width over its height. */
+  projectorAspect: number;
+  /** How many table mm the picture's height covers. */
+  mmPerProjectorHeight: number;
+}
 
 /** A setting the menu changes: its row's label, its choices in order, and how a choice reads. */
 export interface SettingRow {
@@ -43,7 +55,7 @@ export interface SettingRow {
   choices: readonly unknown[];
   get(s: TableSettings): unknown;
   set(s: TableSettings, value: unknown): TableSettings;
-  text(value: unknown): string;
+  text(value: unknown, context: RowContext): string;
 }
 
 /** A row that does something on `Enter`. */
@@ -65,7 +77,7 @@ function setting<K extends keyof TableSettings>(
   key: K,
   label: string,
   choices: readonly TableSettings[K][],
-  text: (value: TableSettings[K]) => string,
+  text: (value: TableSettings[K], context: RowContext) => string,
 ): SettingRow {
   return {
     type: "setting",
@@ -73,7 +85,7 @@ function setting<K extends keyof TableSettings>(
     choices,
     get: (s) => s[key],
     set: (s, value) => ({ ...s, [key]: value }),
-    text: text as (value: unknown) => string,
+    text: text as (value: unknown, context: RowContext) => string,
   };
 }
 
@@ -96,6 +108,10 @@ export const sections: Section[] = [
       setting("splitPercent", "Coding space width", [30, 35, 40, 45, 50, 55, 60, 65, 70], unit("%")),
       setting("fullScreen", "Full screen", [false, true], onOff),
       setting("sketchAt", "Sketch", ["centre", "top-left"], (v) => (v === "centre" ? "Centred" : "Top-left")),
+      setting("workAreaSixteenths", "Work area width", [12, 13, 14, 15, 16], (v, c) => {
+        const { left, right } = workAreaEdges(c.projectorAspect, v);
+        return `${v}/16 (${Math.round((right - left) * c.mmPerProjectorHeight)} mm)`;
+      }),
     ],
   },
   {

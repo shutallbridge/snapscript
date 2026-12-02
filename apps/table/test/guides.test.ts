@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { createSession } from "../src/session.ts";
 import { confetti, lay, libraryMarker } from "./feedback-helpers.ts";
 import type { TableCard, TableState } from "@snapscript/table-reader";
-import { layout, marker, NUM, table, U } from "./session-helpers.ts";
+import { layout, marker, NUM, table, U, sketchSize } from "./session-helpers.ts";
 
 const RECT = libraryMarker("rect");
 const FILL = libraryMarker("fill");
@@ -17,7 +17,7 @@ const valueGuides = (session: ReturnType<typeof createSession>) =>
 
 describe("value guides", () => {
   test("after [call(p5.rect)], [num{…}] guides for x, y, width and height lie end to end after it", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [SETUP], [[RECT]])) });
     expect(valueGuides(session)).toEqual([
       ["[num{…}]", "x"],
@@ -36,19 +36,19 @@ describe("value guides", () => {
   });
 
   test("fill shows a colour-card guide", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [SETUP], [[FILL]])) });
     expect(valueGuides(session)).toEqual([["[color(…)]", "color"]]);
   });
 
   test("a detached call card gets none", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [RECT])) });
     expect(valueGuides(session)).toEqual([]);
   });
 
   test("a laid value's guide goes, and the rest stay", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [SETUP], [[RECT], [NUM, "300"]])) });
     expect(valueGuides(session)).toEqual([
       ["[num{…}]", "y"],
@@ -62,7 +62,7 @@ const SET = marker("[set{}to]", 4);
 
 describe("overloads", () => {
   test("with nothing laid, random's forms take turns once a second", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [SETUP], [[SET, "x"], [RANDOM]])) });
     expect(valueGuides(session)).toEqual([["[num{…}]", "end"]]);
     expect(session.wakeAt).toBeCloseTo(1);
@@ -76,7 +76,7 @@ describe("overloads", () => {
   });
 
   test("laying a value settles on the form it fits, preferring exactly that many values", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     const strip = (...values: string[]) => lay(1, 60, 60, [SETUP], [[SET, "x"], [RANDOM], ...values.map((v): [number, string] => [NUM, v])]);
     session.handle({ type: "table", now: 0, state: table(0, ...strip()) });
     session.handle({ type: "table", now: 1.5, state: table(1.5, ...strip("1", "500")) });
@@ -90,7 +90,7 @@ describe("overloads", () => {
   });
 
   test("with more laid than a form takes, it settles on the shortest longer one", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     // circle takes x, y and d: with two laid, d is left.
     const CIRCLE = libraryMarker("circle");
     session.handle({ type: "table", now: 0, state: table(0, ...lay(1, 60, 60, [SETUP], [[CIRCLE], [NUM, "1"], [NUM, "2"]])) });
@@ -120,7 +120,7 @@ const guideCards = (session: ReturnType<typeof createSession>) =>
 
 describe("a page's guides", () => {
   test("with no setup strip of our own, the page's whole program is stacked in the coding space, its head included", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_2)) });
     expect(guideCards(session)).toEqual(["[define(setup)]", "[call(p5.createCanvas)]", "[num{500}]", "[num{500}]", "[call(p5.background)]", "[color(mediumblue)]"]);
     // Auto stacking: the first strip 4U from the coding space's top and left.
@@ -128,7 +128,7 @@ describe("a page's guides", () => {
   });
 
   test("library guides carry their function colour; define guides none", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_2)) });
     const colors = Object.fromEntries(session.scene.virtual.map((v) => [v.text, v.functionColor]));
     expect(colors["[call(p5.createCanvas)]"]).toBe(confetti.cards.find((c) => c.name === "createCanvas")!.functionColor);
@@ -137,7 +137,7 @@ describe("a page's guides", () => {
   });
 
   test("with our own [define(setup)] strip, they go under it, and only what's missing shows", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     const ours = lay(1, 30, 300, [SETUP], [[CANVAS], [NUM, "500"], [NUM, "500"]]);
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_2), ...ours) });
     session.handle({ type: "table", now: 1, state: withPage(1, page(PAGE_2), ...ours) });
@@ -147,7 +147,7 @@ describe("a page's guides", () => {
   });
 
   test("turning the page swaps the guides at the next table state, and taking it away removes them", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_2)) });
     session.handle({ type: "table", now: 0.2, state: withPage(0.2, page(PAGE_3)) });
     expect(guideCards(session)).toContain("[call(p5.rect)]");
@@ -158,7 +158,7 @@ describe("a page's guides", () => {
   test("a page from a textbook the project doesn't have shows no guides, and the status bar says so", () => {
     const lockfile = new Map(confetti.lockfile);
     lockfile.set(499, { kind: "page", textbook: "snapscript-sound-basics", volume: "beeps", page: 1 });
-    const session = createSession({ project: { ...confetti, lockfile }, layout });
+    const session = createSession({ sketchSize, project: { ...confetti, lockfile }, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(499)) });
     expect(session.scene.virtual).toEqual([]);
     expect(session.scene.status).toEqual(["This page is from snapscript-sound-basics, which isn't in this project, so it shows no guides."]);
@@ -172,7 +172,7 @@ describe("cards laid on a page's guides", () => {
   const ours = (last: number) => lay(1, 30, 300, [SETUP], [[CANVAS], [NUM, "500"], [NUM, "500"]], [[BACKGROUND], [BLUE]], [[last]]);
 
   test("the right card clears its guide; a different number counts as right", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     const cards = lay(1, 30, 300, [SETUP], [[CANVAS], [NUM, "300"], [NUM, "500"]]);
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_2), ...cards) });
     session.handle({ type: "table", now: 1, state: withPage(1, page(PAGE_2), ...cards) });
@@ -181,7 +181,7 @@ describe("cards laid on a page's guides", () => {
   });
 
   test("[call(p5.circle)] on the [call(p5.rect)] guide lights as a mismatch, and still runs", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_3), ...ours(CIRCLE)) });
     const out = session.handle({ type: "table", now: 1, state: withPage(1, page(PAGE_3), ...ours(CIRCLE)) });
     const mismatch = session.scene.errors.find((e) => e.from === "table");
@@ -194,7 +194,7 @@ describe("cards laid on a page's guides", () => {
   });
 
   test("a call card on a page guide shows the page's guides, not its own value guides", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_3), ...ours(RECT)) });
     session.handle({ type: "table", now: 1, state: withPage(1, page(PAGE_3), ...ours(RECT)) });
     expect(valueGuides(session)).toEqual([]);
@@ -204,13 +204,13 @@ describe("cards laid on a page's guides", () => {
 
 describe("page cut-outs", () => {
   test("every page on the table is cut out by its A4 outline, placed from its marker at the bottom right", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, page(PAGE_2, 600, 400)) });
     expect(session.scene.pages).toEqual([{ track: 50, outline: { x: 600 - 193.5, y: 400 - 280.5, angle: 0, width: 210, height: 297 } }]);
   });
 
   test("a turned page's outline turns with its marker", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: withPage(0, { ...page(PAGE_2, 600, 400), angle: 90 }) });
     const { outline } = session.scene.pages[0]!;
     // Turned a quarter, the page's top-left lies 280.5 mm right of the marker and 193.5 mm above it.

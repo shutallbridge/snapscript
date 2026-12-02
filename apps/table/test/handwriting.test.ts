@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Handwriting, TableCard } from "@snapscript/table-reader";
 import { createSession } from "../src/session.ts";
 import { defaultTableSettings } from "../src/settings.ts";
-import { GET, layout, marker, NUM, ON_LOAD, onLoad, PRINT, project, strip, table, U } from "./session-helpers.ts";
+import { GET, layout, marker, NUM, ON_LOAD, onLoad, PRINT, project, strip, table, U, sketchSize } from "./session-helpers.ts";
 
 const SET = marker("[set{}to]", 4);
 
@@ -16,7 +16,7 @@ const reading = (cards: TableCard[], track: number, hw: Handwriting): TableCard[
 
 /** A session showing run 1, an `[on(load)]` strip printing 1 (tracks 1-3, the num card 3), from t = 0. */
 function running() {
-  const session = createSession({ project, layout });
+  const session = createSession({ sketchSize, project, layout });
   session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 30, 30, "1")) });
   session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
   return session;
@@ -54,7 +54,7 @@ describe("the 5 s wait", () => {
   });
 
   test("a waiting line's follow-on errors are hidden while it waits", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     // [set{x}to][num{…}], then [call(print)][get{x}].
     const cards = strip(1, 30, 30, [ON_LOAD], [[SET, "x"], [NUM]], [[PRINT], [GET, "x"]]);
     session.handle({ type: "table", now: 0, state: table(0, ...reading(cards, 3, { state: "not read yet" })) });
@@ -100,7 +100,7 @@ describe("read-back", () => {
   });
 
   test("a NameError shows read-back on the blamed card and on the cards defining the suggested name", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     const cards = strip(1, 30, 30, [ON_LOAD], [[SET, "score"], [NUM, "1"]], [[PRINT], [GET, "scare"]]);
     session.handle({ type: "table", now: 0, state: table(0, ...cards) });
     session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
@@ -114,14 +114,14 @@ describe("read-back", () => {
   });
 
   test("a SyntaxError about a card's handwriting shows its read-back; one about where the card sits doesn't", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...strip(1, 30, 30, [ON_LOAD], [[PRINT], [NUM, "4o"]])) });
     session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
     session.handle({ type: "tick", now: 3 });
     expect(session.scene.errors.map((e) => e.kind)).toEqual(["SyntaxError"]);
     expect(session.scene.handwriting.readBack.map(({ track, text }) => ({ track, text }))).toEqual([{ track: 3, text: "4o" }]);
 
-    const other = createSession({ project, layout });
+    const other = createSession({ sketchSize, project, layout });
     other.handle({ type: "table", now: 0, state: table(0, ...strip(1, 30, 30, [ON_LOAD], [[NUM, "1"], [NUM, "2"]])) });
     other.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
     other.handle({ type: "tick", now: 3 });
@@ -130,7 +130,7 @@ describe("read-back", () => {
   });
 
   test("with the Debug setting on, every handwritten card shows read-back", () => {
-    const session = createSession({ project, layout, tableSettings: { ...defaultTableSettings, readBack: true } });
+    const session = createSession({ sketchSize, project, layout, tableSettings: { ...defaultTableSettings, readBack: true } });
     session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 30, 30, "1", "2")) });
     session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
     session.handle({ type: "tick", now: 3 });

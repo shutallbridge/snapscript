@@ -3,13 +3,15 @@
 The table app runs three steps from its settings menu. Each is a command on the table-state socket, and each gets a
 result back on it (every client sees both):
 
-    -> {"type": "calibrate", "step": "clear", "aspect": 1.5}
+    -> {"type": "calibrate", "step": "clear", "left": 0.056, "right": 1.722}
     <- {"type": "calibration", "step": "clear", "ok": true, "white": 1.5,
         "markers": [{"marker": 300, "x": 0.1, "y": 0.1, "size": 0.12}, ...]}
 
-Step 1, clear the table. `aspect` is the projector picture's width over its height. The answer is the 12 markers
-to project: centre (`x`, `y`) and printed width (`size`, all 9 cells) in projector heights from the picture's
-top-left, upright, black on a white square `white` times the marker's width.
+Step 1, clear the table. `left` and `right` are the work area's edges, in projector heights from the picture's left
+edge (#217): the markers go between them, so none falls off a table narrower than the picture. The answer is the 12
+markers to project, in 4 columns spread evenly between the edges and 3 rows: centre (`x`, `y`) and printed width
+(`size`, all 9 cells) in projector heights from the picture's top-left, upright, black on a white square `white`
+times the marker's width.
 
     -> {"type": "calibrate", "step": "shown"}
     <- {"type": "calibration", "step": "shown", "ok": true, "seen": 12, "of": 12, "k1": 0.031,
@@ -43,7 +45,7 @@ import numpy as np
 from .geometry import Lineup, apply, fit_homography, undistort
 
 COLS, ROWS = 4, 3     # the step-1 markers' grid
-INSET = 0.1           # projector heights from the picture's edge to the outer markers' centres
+INSET = 0.1           # projector heights from the work area's edge to the outer markers' centres
 SIZE = 0.12           # a step-1 marker's printed width, projector heights
 WHITE = 1.5           # its white square, times its width
 K1_RANGE = (-0.3, 0.3, 601)  # the lens terms tried
@@ -67,6 +69,11 @@ def fit_lens(src, dst, size):
         if best is None or err.mean() < best[2].mean():
             best = (float(k), h, err)
     return best
+
+
+def _number(v):
+    """Whether a command's value is a number: JSON's true and false aren't."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 class Calibration:
@@ -113,13 +120,18 @@ class Calibration:
         ids = list(self.table.calibration)
         if len(ids) != COLS * ROWS:
             return self.no(f"the marker data has {len(ids)} calibration markers, not {COLS * ROWS}")
-        aspect = cmd.get("aspect")
-        if not isinstance(aspect, (int, float)) or aspect <= 2 * INSET:
-            return self.no("say the projector's aspect (its width over its height)")
+        left, right = cmd.get("left"), cmd.get("right")
+        if not (_number(left) and _number(right)):
+            return self.no("say the work area's left and right edges, in projector heights from the picture's left")
+        if left < 0:
+            return self.no("the work area's left edge is outside the picture")
+        if right - left <= 2 * INSET:
+            return self.no(f"the work area must be more than {2 * INSET} projector heights wide, its right edge past "
+                           "its left")
         self.grid = {}
         for i, mid in enumerate(ids):
             col, row = i % COLS, i // COLS
-            self.grid[mid] = np.array([INSET + col / (COLS - 1) * (aspect - 2 * INSET),
+            self.grid[mid] = np.array([left + INSET + col / (COLS - 1) * (right - left - 2 * INSET),
                                        INSET + row / (ROWS - 1) * (1 - 2 * INSET)])
         self.pending, self.sized = None, False
         return {"ok": True, "white": WHITE,

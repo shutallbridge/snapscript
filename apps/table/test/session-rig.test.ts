@@ -6,6 +6,7 @@ import { loadProject } from "../src/project.ts";
 import { createSession, type SessionProject } from "../src/session.ts";
 import { ENTRY, languageMarkers, layout, lockfile, recording } from "../../../packages/table-reader/test/rig/replay.ts";
 import { fixtureProject } from "./helpers.ts";
+import { sketchSize } from "./session-helpers.ts";
 
 const project: SessionProject = {
   entry: { id: "/project/main.snap", text: ENTRY },
@@ -39,7 +40,7 @@ function states(name: string): TableState[] {
  * freezes.
  */
 function starts(name: string): number[] {
-  const session = createSession({ project, layout });
+  const session = createSession({ sketchSize, project, layout });
   const recorded = states(name);
   const started: number[] = [];
   let latest: number | null = null;

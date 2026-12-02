@@ -80,7 +80,7 @@ def test_calibration_through_the_camera_uses_auto_for_step_1_and_fixes_the_expos
     lineup = with_exposure(write_lineup(tmp_path, mm_per_ph=270.0), 10.0, 1.0)
     svc, log = camera(tmp_path, world, lineup)
     with svc:
-        step1 = svc.calibrate("clear", aspect=ASPECT)
+        step1 = svc.calibrate("clear", left=0.0, right=ASPECT)
         world.set(shows=[{k: m[k] for k in ("marker", "x", "y", "size")} for m in step1["markers"]])
         n = len(told(log))
         fit = svc.calibrate("shown")

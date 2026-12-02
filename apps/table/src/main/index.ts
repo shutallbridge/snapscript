@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, ipcMain, MessageChannelMain, protocol, screen, WebContentsView, type MessagePortMain } from "electron";
 import type { TableState } from "@snapscript/table-reader";
 import type { CalibrationResult } from "../calibration.ts";
-import { tableGeometry, type TableGeometry } from "../layout.ts";
+import { sketchSizeOf, tableGeometry, type TableGeometry } from "../layout.ts";
 import { loadProject } from "../project.ts";
 import { createSession, type Session, type SessionEvent, type SketchCommand, type SketchMessage } from "../session.ts";
 import { loadSettings, saveSettings } from "../settings-file.ts";
@@ -167,7 +167,8 @@ let lastErrors = "[]";
 
 /** The menu changed the settings: keep them, and lay the windows and the sketch out again. */
 function setSettings(next: TableSettings): void {
-  const relaid = next.splitPercent !== settings.splitPercent || next.fullScreen !== settings.fullScreen;
+  const relaid =
+    next.splitPercent !== settings.splitPercent || next.fullScreen !== settings.fullScreen || next.workAreaSixteenths !== settings.workAreaSixteenths;
   const moved = next.sketchAt !== settings.sketchAt;
   settings = next;
   try {
@@ -178,13 +179,18 @@ function setSettings(next: TableSettings): void {
   if (moved) void sketchView.sent.then(() => sketchView.view.webContents.send("sketch at", settings.sketchAt));
   if (relaid) {
     setGeometry(geometry.workArea.height);
-    handle({ type: "layout", now: now(), layout: geometry.layout });
+    relayout();
   }
 }
 
+/** Tells the session the new geometry, with the table state that brought it when there is one. */
+function relayout(state?: TableState): void {
+  handle({ type: "layout", now: now(), layout: geometry.layout, sketchSize: sketchSizeOf(geometry), ...(state && { state }) });
+}
+
 function geometryFor(mmPerProjectorHeight: number): TableGeometry {
-  const { splitPercent, fullScreen } = settings;
-  return tableGeometry(screen.getPrimaryDisplay().bounds, mmPerProjectorHeight, { splitPercent, fullScreen });
+  const { splitPercent, fullScreen, workAreaSixteenths } = settings;
+  return tableGeometry(screen.getPrimaryDisplay().bounds, mmPerProjectorHeight, { splitPercent, fullScreen, workAreaSixteenths });
 }
 
 function setGeometry(mmPerProjectorHeight: number): void {
@@ -204,7 +210,8 @@ function onVision(message: unknown): void {
   const state = m as TableState;
   if (state.mm_per_projector_height !== geometry.workArea.height) {
     setGeometry(state.mm_per_projector_height);
-    handle({ type: "layout", now: now(), layout: geometry.layout });
+    // The state with its layout, in one event: the old state is never read against the new layout (#213 story 28).
+    return relayout(state);
   }
   handle({ type: "table", now: now(), state });
 }
@@ -263,6 +270,7 @@ app.whenReady().then(() => {
   session = createSession({
     project,
     layout: geometry.layout,
+    sketchSize: sketchSizeOf(geometry),
     tableSettings: settings,
     projectorAspect: display.bounds.width / display.bounds.height,
   });

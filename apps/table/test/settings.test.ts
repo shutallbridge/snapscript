@@ -6,21 +6,21 @@ import { describe, expect, test } from "vitest";
 import { createSession } from "../src/session.ts";
 import { loadSettings, saveSettings } from "../src/settings-file.ts";
 import { defaultTableSettings } from "../src/settings.ts";
-import { layout, project } from "./session-helpers.ts";
+import { layout, project, sketchSize } from "./session-helpers.ts";
 
 const file = (): string => join(mkdtempSync(join(tmpdir(), "settings-")), "state", "settings.json");
 
 describe("the settings file", () => {
   test("settings the menu changed survive a restart", () => {
     const path = file();
-    const before = createSession({ project, layout, tableSettings: loadSettings(path) });
-    for (const key of [",", "Enter", "ArrowLeft", "ArrowDown", "ArrowRight", "Escape", "ArrowUp", "ArrowUp", "Enter", "ArrowRight"]) {
+    const before = createSession({ sketchSize, project, layout, tableSettings: loadSettings(path) });
+    for (const key of [",", "Enter", "ArrowLeft", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowLeft", "Escape", "ArrowUp", "ArrowUp", "Enter", "ArrowRight"]) {
       const out = before.handle({ type: "key", now: 0, key });
       if (out.settings) saveSettings(path, out.settings);
     }
 
-    const after = createSession({ project, layout, tableSettings: loadSettings(path) });
-    expect(after.scene.settings).toEqual({ ...defaultTableSettings, splitPercent: 45, fullScreen: true, readBack: true });
+    const after = createSession({ sketchSize, project, layout, tableSettings: loadSettings(path) });
+    expect(after.scene.settings).toEqual({ ...defaultTableSettings, splitPercent: 45, fullScreen: true, workAreaSixteenths: 15, readBack: true });
   });
 
   test("no file yet gives the defaults", () => {
@@ -31,7 +31,7 @@ describe("the settings file", () => {
     const path = join(mkdtempSync(join(tmpdir(), "settings-")), "settings.json");
     writeFileSync(path, "{ not json");
     expect(loadSettings(path)).toEqual(defaultTableSettings);
-    writeFileSync(path, JSON.stringify({ splitPercent: 60, textPx: 13, corners: { "top-left": "help" } }));
+    writeFileSync(path, JSON.stringify({ splitPercent: 60, textPx: 13, workAreaSixteenths: 11, corners: { "top-left": "help" } }));
     expect(loadSettings(path)).toEqual({
       ...defaultTableSettings,
       splitPercent: 60,
