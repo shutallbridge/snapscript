@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, ipcMain, MessageChannelMain, protocol, screen, WebContentsView, type MessagePortMain } from "electron";
 import type { TableState } from "@snapscript/table-reader";
 import type { CalibrationResult } from "../calibration.ts";
-import { tableGeometry, type TableGeometry } from "../layout.ts";
+import { sketchSizeOf, tableGeometry, type TableGeometry } from "../layout.ts";
 import { loadProject } from "../project.ts";
 import { createSession, type Session, type SessionEvent, type SketchCommand, type SketchMessage } from "../session.ts";
 import { loadSettings, saveSettings } from "../settings-file.ts";
@@ -179,7 +179,7 @@ function setSettings(next: TableSettings): void {
   if (moved) void sketchView.sent.then(() => sketchView.view.webContents.send("sketch at", settings.sketchAt));
   if (relaid) {
     setGeometry(geometry.workArea.height);
-    handle({ type: "layout", now: now(), layout: geometry.layout });
+    handle({ type: "layout", now: now(), layout: geometry.layout, sketchSize: sketchSizeOf(geometry) });
   }
 }
 
@@ -205,7 +205,7 @@ function onVision(message: unknown): void {
   const state = m as TableState;
   if (state.mm_per_projector_height !== geometry.workArea.height) {
     setGeometry(state.mm_per_projector_height);
-    handle({ type: "layout", now: now(), layout: geometry.layout });
+    handle({ type: "layout", now: now(), layout: geometry.layout, sketchSize: sketchSizeOf(geometry) });
   }
   handle({ type: "table", now: now(), state });
 }
@@ -264,6 +264,7 @@ app.whenReady().then(() => {
   session = createSession({
     project,
     layout: geometry.layout,
+    sketchSize: sketchSizeOf(geometry),
     tableSettings: settings,
     projectorAspect: display.bounds.width / display.bounds.height,
   });

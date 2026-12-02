@@ -28,6 +28,9 @@ export const layout: Layout = {
   corners: [],
 };
 
+/** The sketch's size in app px for that layout's canvas space: 400 x 600 mm at 50 px per 30 mm. */
+export const sketchSize = { width: 667, height: 1000 };
+
 /** A project with no libraries: the entry module is empty and nothing can be imported. */
 export const project: SessionProject = {
   entry: { id: "/project/main.snap", text: "" },
