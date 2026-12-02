@@ -29,6 +29,9 @@ def wrap(deg):
     return (deg + 180.0) % 360.0 - 180.0
 
 
+START_MM_PER_PH = 781.0  # the table app's starting scale (its `START_MM_PER_PROJECTOR_HEIGHT`)
+
+
 @dataclass(frozen=True)
 class Lineup:
     """Camera px -> projector heights (one lens term undone, then a homography), times mm per projector height.
@@ -45,6 +48,12 @@ class Lineup:
     mm_per_ph: float
     image_size: tuple | None = None
     exposure: tuple | None = None   # (ms, gain)
+
+    @classmethod
+    def fresh(cls):
+        """A rig's line-up before calibration has saved one: positions stay camera px, but it says the table app's
+        starting scale, 781 mm per projector height, so the app's layout is about the right size (#214)."""
+        return cls(0.0, np.diag([1 / START_MM_PER_PH, 1 / START_MM_PER_PH, 1.0]), START_MM_PER_PH)
 
     @classmethod
     def load(cls, path):
