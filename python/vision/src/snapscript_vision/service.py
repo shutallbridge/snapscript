@@ -18,7 +18,7 @@ Tests may give `--markers` instead; then the service starts when the first clien
 message (a client connecting again) replaces the data.
 
 The line-up file is the service's own: calibration's commands, on the same socket, make it (`calibration.py`). Until
-there is one, positions are camera pixels.
+there is one, positions are camera pixels, and table states say the table app's starting scale (`Lineup.fresh`).
 
 A table state is sent only when a card counts, goes, moves past the dead band, or changes handwriting state. It
 lists every card:
@@ -41,7 +41,6 @@ import argparse
 import sys
 from pathlib import Path
 
-import numpy as np
 
 from pupil_apriltags import Detector
 
@@ -108,7 +107,7 @@ def run(args):
     else:
         print(f"snapscript-vision: no line-up at {args.lineup} yet: positions are camera pixels until calibration",
               file=sys.stderr, flush=True)
-        lineup = Lineup(0.0, np.eye(3), 1.0)
+        lineup = Lineup.fresh()
     source = sources.make(args.source, known)
     det = Detector(families=settings.tag_family, nthreads=settings.threads,
                    quad_decimate=settings.quad_decimate, refine_edges=1)
