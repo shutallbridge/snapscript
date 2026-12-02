@@ -373,8 +373,12 @@ A bar of text along the top or bottom edge of the table. The errors bar holds ea
 **Read-back**:
 What the handwriting reader saw, drawn on the card's whiteboard. It shows for a moment after each new read, always as a debug view, and on a card whose own text an error blames (a `SyntaxError` on its handwriting, a `NameError` or an `AttributeError`), with the cards that define the name a `NameError` suggests.
 
+**Work area**:
+The part of the projector's picture that the table app uses: the picture's full depth and a set share of its width, centred. The windows, the corners and calibration's markers all lie inside it, and the rest of the picture is black.
+_Avoid_: desk, table size
+
 **Window**:
-A region of the table that owns the markers in it and what is drawn there. A card belongs to the window its marker is in, even if its tail reaches into the next one.
+A region of the work area that owns the markers in it and what is drawn there. A card belongs to the window its marker is in, even if its tail reaches into the next one.
 
 **Coding space**:
 The window where cards are laid and their feedback is drawn, on the left by default. Only cards whose marker is in it count.
@@ -383,10 +387,10 @@ The window where cards are laid and their feedback is drawn, on the left by defa
 The window where the sketch runs. A card whose marker is in it is ignored.
 
 **Full screen**:
-The canvas space shown over the whole table. The windows keep their places, so cards still count by where the coding space would be.
+The canvas space shown over the whole work area. The windows keep their places, so cards still count by where the coding space would be.
 
 **Corner**:
-A fixed quarter circle in a corner of the table that takes an action when a card is laid in it. The help corner, bottom-left, shows the card's doc comment.
+A fixed quarter circle in a corner of the work area that takes an action when a card is laid in it. The help corner, bottom-left, shows the card's doc comment.
 _Avoid_: help spot, hot corner
 
 **Settings menu**:
