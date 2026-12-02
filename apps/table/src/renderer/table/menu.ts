@@ -25,7 +25,7 @@ const font = (px: number): string => FONT.replace("{size}", String(px * PX));
 export function drawMenu(g: CanvasRenderingContext2D, geometry: TableGeometry, menu: MenuView): void {
   const width = WIDTH_PX * PX;
   const height = (2 * PAD_PX + TITLE_PX * 1.6 + menu.rows.length * ROW_PX + KEYS_PX * 2.5) * PX;
-  const x = (geometry.workArea.width - width) / 2;
+  const x = geometry.workArea.x + (geometry.workArea.width - width) / 2;
   const y = (geometry.workArea.height - height) / 2;
   g.save();
   g.fillStyle = BACK;

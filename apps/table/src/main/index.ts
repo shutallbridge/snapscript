@@ -167,7 +167,8 @@ let lastErrors = "[]";
 
 /** The menu changed the settings: keep them, and lay the windows and the sketch out again. */
 function setSettings(next: TableSettings): void {
-  const relaid = next.splitPercent !== settings.splitPercent || next.fullScreen !== settings.fullScreen;
+  const relaid =
+    next.splitPercent !== settings.splitPercent || next.fullScreen !== settings.fullScreen || next.workAreaSixteenths !== settings.workAreaSixteenths;
   const moved = next.sketchAt !== settings.sketchAt;
   settings = next;
   try {
@@ -183,8 +184,8 @@ function setSettings(next: TableSettings): void {
 }
 
 function geometryFor(mmPerProjectorHeight: number): TableGeometry {
-  const { splitPercent, fullScreen } = settings;
-  return tableGeometry(screen.getPrimaryDisplay().bounds, mmPerProjectorHeight, { splitPercent, fullScreen });
+  const { splitPercent, fullScreen, workAreaSixteenths } = settings;
+  return tableGeometry(screen.getPrimaryDisplay().bounds, mmPerProjectorHeight, { splitPercent, fullScreen, workAreaSixteenths });
 }
 
 function setGeometry(mmPerProjectorHeight: number): void {
