@@ -1,7 +1,7 @@
 // The settings menu (#181 "Settings menu", #114): opened on `,`, two levels (sections, then a
 // section's settings). `↑↓` choose, `Enter` opens, `←→` change, `Esc` goes back and then closes.
 // "Reset all settings" is the last row of the sections and needs a second `Enter`.
-import { defaultTableSettings, sections, type TableSettings } from "./settings.ts";
+import { defaultTableSettings, sections, type RowContext, type TableSettings } from "./settings.ts";
 
 /** A row as the table view draws it: a setting's value, or `null` for a section or an action. */
 export interface MenuRowView {
@@ -39,7 +39,7 @@ export interface Menu {
   /** Takes a key, or leaves it (`null`) when the menu is closed and the key doesn't open it. */
   key(key: string, settings: TableSettings): MenuKeyResult | null;
   close(): void;
-  view(settings: TableSettings): MenuView | null;
+  view(settings: TableSettings, context: RowContext): MenuView | null;
 }
 
 export function createMenu(): Menu {
@@ -83,7 +83,7 @@ export function createMenu(): Menu {
     close() {
       state = { level: "closed" };
     },
-    view(settings) {
+    view(settings, context) {
       if (state.level === "closed") return null;
       if (state.level === "sections") {
         const { row, confirm } = state;
@@ -104,7 +104,7 @@ export function createMenu(): Menu {
         crumb: "Settings",
         rows: section.rows.map((r, i) => ({
           label: r.label,
-          value: r.type === "setting" ? r.text(r.get(settings)) : null,
+          value: r.type === "setting" ? r.text(r.get(settings), context) : null,
           chosen: i === at,
         })),
         keys: section.rows.some((r) => r.type === "action") ? "↑↓ Choose · Enter Start · Esc Back" : "↑↓ Choose · ←→ Change · Esc Back",

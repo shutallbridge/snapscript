@@ -202,14 +202,28 @@ describe("virtual cards", () => {
     expect(parts(svg, "marker")).toEqual([]);
   });
 
-  test("a guide has its card's colour at 20%, a solid label in the card's colour, and a grey dot", () => {
+  test("a guide has its card's colour at 20%, a solid label in the card's colour, and no dot", () => {
     const { svg } = face({ text: "[call(p5.circle)]", functionColor: "primary" }, { use: "guide" });
     near(fill(svg, "tint"), TAILWIND_300.violet);
     expect(parts(svg, "tint")[0]!["fill-opacity"]).toBe("0.2");
     expect(fill(svg, "label")).toBe(fill(face({ text: "[call(p5.circle)]", functionColor: "primary" }, { use: "sheet" }).svg, "stripe"));
     expect(parts(svg, "label")[0]!["fill-opacity"]).toBeUndefined();
-    expect(parts(svg, "dot")).toHaveLength(1);
+    expect(parts(svg, "dot")).toEqual([]);
     expect(parts(svg, "marker")).toEqual([]);
+  });
+
+  test("a guide draws nothing in its 17 mm marker zone, its bracket starting at the zone's right edge", () => {
+    for (const text of ["[call(p5.circle)]", "[color(black)]", "[num{…}]", "[+]", "[dedent]"]) {
+      const { svg } = face({ text }, { use: "guide", value: "x" });
+      expect(parts(svg, "marker-zone")).toEqual([]);
+      for (const p of [...svg.matchAll(/<(?:rect|text|circle)[^>]*>/g)].map(([el]) => el)) {
+        const x = Number(p.match(/ c?x="([-\d.]+)"/)?.[1] ?? Infinity);
+        expect(x, `${text}: ${p}`).toBeGreaterThanOrEqual(17);
+      }
+      const [bracket] = parts(svg, "bracket");
+      const xs = [...bracket!.d!.matchAll(/[MH]([-\d.]+)/g)].map(([, n]) => Number(n));
+      expect(Math.min(...xs) - Number(bracket!["stroke-width"]) / 2).toBeCloseTo(17);
+    }
   });
 
   test("a value guide shows its value's name in Kalam", () => {

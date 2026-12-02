@@ -247,7 +247,8 @@ export function createSession(options: SessionOptions): Session {
   let readerWake: number | null = null;
   let tableSettings = options.tableSettings ?? defaultTableSettings;
   const menu = createMenu();
-  const calibration = createCalibration(options.projectorAspect ?? 16 / 9);
+  const projectorAspect = options.projectorAspect ?? 16 / 9;
+  const calibration = createCalibration(projectorAspect);
   /** The newest table state: calibration's check view outlines its cards, and it's read once calibration ends. */
   let latest: TableState | null = null;
   /** A card's length when the project knows it: calibration outlines only those. */
@@ -449,7 +450,8 @@ export function createSession(options: SessionOptions): Session {
         virtual: guides.virtual,
         pages: guides.pages,
         status: [...(handwritingView.status ? [handwritingView.status] : []), ...guides.status],
-        menu: menu.view(tableSettings),
+        // The layout is the picture's full depth: a projector height in mm.
+        menu: menu.view(tableSettings, { pictureWidthMm: layout.codingSpace.height * projectorAspect }),
         calibration: calibration.view(layout, latest?.cards ?? [], knownLengthOf),
         settings: tableSettings,
         help: help.box,
