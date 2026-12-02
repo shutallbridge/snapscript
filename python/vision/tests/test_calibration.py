@@ -11,7 +11,7 @@ import json
 import pytest
 
 from calibration_harness import (ASPECT, CALIBRATION, MM_PER_PH, ROOM, RULER_MM, Service, World, card_at)
-from vision_harness import Card, write_lineup
+from vision_harness import ORIGIN_MM, PX_PER_MM, Card, write_lineup
 
 WHOLE = {"left": 0.0, "right": ASPECT}  # a work area the whole picture wide, in projector heights
 OLD_MM_PER_PH = 270.0   # the old line-up's size: 8% off the drawn projector's true 250
@@ -248,3 +248,20 @@ def test_a_first_calibration_makes_the_line_up_file(tmp_path):
 
     saved = json.loads(lineup.read_text())
     assert abs(saved["mm_per_projector_height"] - MM_PER_PH) <= 0.5
+
+
+START_MM_PER_PH = 781.0  # the table app's starting scale (`START_MM_PER_PROJECTOR_HEIGHT`)
+
+
+def test_a_fresh_rig_reports_the_table_apps_starting_scale(tmp_path):
+    """With no line-up file, table states say 781 mm per projector height, so the table app's layout is about the
+    right size until calibration saves a line-up (#214). Positions stay camera pixels."""
+    world = World(tmp_path)
+    marker, x, y = CORNER_CARD
+    with Service(tmp_path, f"world:{world.path}", tmp_path / "no-lineup.json") as svc:
+        lay(world, CORNER_CARD)
+        state = svc.state_with(lambda m: card_at(m, marker))
+
+    assert state["mm_per_projector_height"] == START_MM_PER_PH
+    c = card_at(state, marker)  # where the drawn camera sees the marker's centre, in its pixels
+    assert abs(c["x"] - (x - ORIGIN_MM[0]) * PX_PER_MM) <= 2 and abs(c["y"] - (y - ORIGIN_MM[1]) * PX_PER_MM) <= 2
