@@ -69,7 +69,7 @@ function draw(): void {
   // The corners: dotted quarter circles, clipped to the work area.
   g.save();
   g.beginPath();
-  g.rect(0, 0, geometry.workArea.width, geometry.workArea.height);
+  g.rect(geometry.workArea.x, 0, geometry.workArea.width, geometry.workArea.height);
   g.clip();
   g.strokeStyle = CORNER;
   g.lineCap = "round";
@@ -99,8 +99,17 @@ function draw(): void {
   // Every page cut out, above the windows, corners and help box (#197).
   if (scene) drawPages(g, scene.pages, scene.settings.pageBandMm);
 
+  // Nothing past the work area's ends (#207): the picture is black there.
+  blackOutside(geometry);
+
   // The settings menu, above windows, corners and pages: draw it last.
   if (scene?.menu) drawMenu(g, geometry, scene.menu);
+}
+
+function blackOutside({ workArea }: TableGeometry): void {
+  g.fillStyle = "#000";
+  g.fillRect(-1, 0, workArea.x + 1, workArea.height);
+  g.fillRect(workArea.x + workArea.width, 0, workArea.x + 1, workArea.height);
 }
 
 let redraw = 0;
