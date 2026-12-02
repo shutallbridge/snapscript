@@ -73,3 +73,8 @@ export function tableGeometry(
     fullScreen: s.fullScreen,
   };
 }
+
+/** The sketch's size in app px, for the session's layout event: its view's bounds over its zoom. */
+export function sketchSizeOf(geometry: TableGeometry): { width: number; height: number } {
+  return { width: geometry.canvasPx.width / geometry.zoom, height: geometry.canvasPx.height / geometry.zoom };
+}

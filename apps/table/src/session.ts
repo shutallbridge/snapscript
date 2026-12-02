@@ -53,6 +53,8 @@ export const defaultSessionSettings: SessionSettings = {
 export interface SessionOptions {
   project: SessionProject;
   layout: Layout;
+  /** The sketch's size at the start: see the layout event. */
+  sketchSize?: SketchSize;
   settings?: Partial<SessionSettings>;
   /** The settings menu's settings, as kept in their file. */
   tableSettings?: TableSettings;
@@ -72,14 +74,24 @@ export type SketchMessage =
   | { type: "print"; run: number; prints: { text: string; span: Span | null }[] }
   | { type: "stuck"; run: number; span: Span };
 
+/** The sketch's size in app px: the canvas space's, or the whole work area's in full screen. */
+export interface SketchSize {
+  width: number;
+  height: number;
+}
+
 /** Something that happened, at `now` seconds on the app's clock. */
 export type SessionEvent =
   | { type: "table"; now: number; state: TableState }
   | { type: "sketch"; now: number; message: SketchMessage }
   /** The clock: the host sends one at `wakeAt`, if not sooner. */
   | { type: "tick"; now: number }
-  /** The windows changed (resized, or the table's size in mm came with a state): the last state is read again with them. */
-  | { type: "layout"; now: number; layout: Layout }
+  /**
+   * The windows changed (resized, or the table's size in mm came with a state): the last state is
+   * read again with them. A change to the sketch's size, which full screen changes without moving
+   * the windows, restarts the newest run.
+   */
+  | { type: "layout"; now: number; layout: Layout; sketchSize: SketchSize }
   /** A key on the facilitator's keyboard, by its `KeyboardEvent.key` (",", "ArrowUp", "Enter", "Escape" …). */
   | { type: "key"; now: number; key: string }
   /** What the vision service said that isn't a table state: a calibration step's result. */
@@ -172,6 +184,8 @@ interface Run {
   id: number;
   /** The buffer it was compiled from, for its errors' text positions. */
   buffer: Buffer;
+  /** Its checked program, to start again when the sketch's size changes. */
+  program: ReturnType<typeof check>["program"];
   /** When it counts as frozen, unless a frame comes first; `Infinity` once it stopped on an error. */
   frozenAt: number;
   error: SceneError | null;
@@ -195,9 +209,13 @@ function cardsAt(buffer: Buffer, spans: readonly Span[]): CardRef[] {
 /** The word a handwritten card is named by in a message: `num` for `[num{}]`. */
 const wordOf = (notation: string): string => /^\[(\w+)/.exec(notation)?.[1] ?? "handwritten";
 
+/** The same size in whole app px: the sketch view's window is whole px. */
+const sameSize = (a: SketchSize, b: SketchSize): boolean => Math.round(a.width) === Math.round(b.width) && Math.round(a.height) === Math.round(b.height);
+
 export function createSession(options: SessionOptions): Session {
   const { project } = options;
   let layout = options.layout;
+  let sketchSize = options.sketchSize ?? null;
   const settings: SessionSettings = { ...defaultSessionSettings, ...options.settings };
   let reader: ReaderState = initialState(project.entry.text);
   let runs = 0;
@@ -302,7 +320,7 @@ export function createSession(options: SessionOptions): Session {
     const { program } = pending;
     if (next) stop(next, now, sketch);
     runs += 1;
-    next = newest = { id: runs, buffer: pending.buffer, frozenAt: now + settings.frozenS, error: null, prints: new Map() };
+    next = newest = { id: runs, buffer: pending.buffer, program, frozenAt: now + settings.frozenS, error: null, prints: new Map() };
     pending = null;
     frozen = false;
     frozenRun = null;
@@ -389,6 +407,10 @@ export function createSession(options: SessionOptions): Session {
       else if (event.type === "layout") {
         layout = event.layout;
         if (last && !calibrating) onTable(last.state, event.now, sketch);
+        const resized = sketchSize !== null && !sameSize(sketchSize, event.sketchSize);
+        sketchSize = event.sketchSize;
+        // As a change to the text does, unless the text changed too or the run froze.
+        if (resized && newest && !frozen && !pending) pending = { program: newest.program, buffer: newest.buffer };
       }
       else if (event.type === "key") {
         if (calibrating) vision = calibration.key(event.key);

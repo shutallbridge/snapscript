@@ -1,7 +1,7 @@
 // The settings menu (#181 "Settings menu", #114), driven by keys through the table session.
 import { describe, expect, test } from "vitest";
 import { createSession, type Session } from "../src/session.ts";
-import { tableGeometry } from "../src/layout.ts";
+import { sketchSizeOf, tableGeometry } from "../src/layout.ts";
 import { layout, onLoad, project, table } from "./session-helpers.ts";
 
 const press = (session: Session, ...keys: string[]) => keys.map((key) => session.handle({ type: "key", now: 0, key }));
@@ -113,12 +113,12 @@ describe("the Windows settings lay the table out again", () => {
   /** What the host does with the menu's settings: the windows from them, sent back as a layout. */
   function host() {
     let geometry = tableGeometry(screen, 781);
-    const session = createSession({ project, layout: geometry.layout });
+    const session = createSession({ project, layout: geometry.layout, sketchSize: sketchSizeOf(geometry) });
     const key = (key: string) => {
       const out = session.handle({ type: "key", now: 1, key });
       if (!out.settings) return out;
       geometry = tableGeometry(screen, 781, { splitPercent: out.settings.splitPercent, fullScreen: out.settings.fullScreen });
-      const relaid = session.handle({ type: "layout", now: 1, layout: geometry.layout });
+      const relaid = session.handle({ type: "layout", now: 1, layout: geometry.layout, sketchSize: sketchSizeOf(geometry) });
       return { ...out, sketch: [...out.sketch, ...relaid.sketch] };
     };
     return { session, key, geometry: () => geometry };
@@ -145,7 +145,8 @@ describe("the Windows settings lay the table out again", () => {
     const out = key("ArrowRight");
     expect(geometry().fullScreen).toBe(true);
     expect(geometry().canvasPx).toEqual({ x: 0, y: 0, width: 1620, height: 1080 });
-    expect(out.sketch).toEqual([]);
+    // The program is the same, but the sketch is bigger: run 1 (with no frame yet) gives way to run 2.
+    expect(out.sketch).toEqual([{ type: "stop", run: 1 }, { type: "start", run: 2, js: expect.any(String), natives: [] }]);
     expect(session.scene.cards).toHaveLength(3);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createSession } from "../src/session.ts";
-import { card, DEFINE, DIVIDE, GET, layout, NUM, ON_LOAD, onLoad, PRINT, project, runErrors, strip, table } from "./session-helpers.ts";
+import { card, DEFINE, DIVIDE, GET, layout, NUM, sketchSize, ON_LOAD, onLoad, PRINT, project, runErrors, strip, table } from "./session-helpers.ts";
 
 describe("when a run starts", () => {
   test("a change that isn't placement-only sends one start command once checked", () => {
@@ -27,7 +27,7 @@ describe("when a run starts", () => {
 
 /** A session that has started run 1 from one strip and shown it, at t = 0. */
 function running() {
-  const session = createSession({ project, layout });
+  const session = createSession({ project, layout, sketchSize });
   session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 30, 30, "1")) });
   session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
   return session;
@@ -195,11 +195,58 @@ describe("the layout", () => {
     // In the canvas space (x from 400 mm), so it isn't the program.
     expect(session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 450, 30, "1")) }).sketch).toEqual([]);
     const wider = { ...layout, codingSpace: { x: 0, y: 0, width: 600, height: 600 }, canvasSpace: { x: 600, y: 0, width: 200, height: 600 } };
-    expect(session.handle({ type: "layout", now: 1, layout: wider }).sketch).toEqual([{ type: "start", run: 1, js: expect.any(String), natives: [] }]);
+    expect(session.handle({ type: "layout", now: 1, layout: wider, sketchSize }).sketch).toEqual([{ type: "start", run: 1, js: expect.any(String), natives: [] }]);
   });
 
   test("before any table state, a new layout starts nothing", () => {
     const session = createSession({ project, layout });
-    expect(session.handle({ type: "layout", now: 0, layout }).sketch).toEqual([]);
+    expect(session.handle({ type: "layout", now: 0, layout, sketchSize }).sketch).toEqual([]);
+  });
+});
+
+describe("a change of sketch size", () => {
+  test("restarts the newest run's program as a new run", () => {
+    const session = running();
+    const out = session.handle({ type: "layout", now: 1, layout, sketchSize: { width: 600, height: 1000 } });
+    expect(out.sketch).toEqual([{ type: "start", run: 2, js: expect.any(String), natives: [] }]);
+  });
+  test("turning full screen on or off, which leaves the windows where they are, restarts it", () => {
+    const session = running();
+    // Full screen: the sketch takes the whole 800 x 600 mm work area.
+    const on = session.handle({ type: "layout", now: 1, layout, sketchSize: { width: 1333, height: 1000 } });
+    expect(on.sketch).toEqual([{ type: "start", run: 2, js: expect.any(String), natives: [] }]);
+    const off = session.handle({ type: "layout", now: 2, layout, sketchSize });
+    expect(off.sketch).toEqual([{ type: "stop", run: 2 }, { type: "start", run: 3, js: expect.any(String), natives: [] }]);
+  });
+
+  test("that changes the program too starts one run, from the new program", () => {
+    // In the canvas space's left part: a wider coding space takes it in, so the program changes.
+    const session = createSession({ project, layout, sketchSize });
+    session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 30, 30, "1"), ...onLoad(5, 450, 30, "2")) });
+    session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
+    const wider = { ...layout, codingSpace: { x: 0, y: 0, width: 600, height: 600 }, canvasSpace: { x: 600, y: 0, width: 200, height: 600 } };
+    const out = session.handle({ type: "layout", now: 1, layout: wider, sketchSize: { width: 333, height: 1000 } });
+    expect(out.sketch).toEqual([{ type: "start", run: 2, js: expect.any(String), natives: [] }]);
+    expect(session.scene.cards).toHaveLength(6);
+  });
+
+  test("doesn't restart a frozen run", () => {
+    const session = running();
+    session.handle({ type: "tick", now: 3.1 });
+    expect(session.handle({ type: "layout", now: 4, layout, sketchSize: { width: 1333, height: 1000 } }).sketch).toEqual([]);
+  });
+
+  test("restarts a run that stopped on an error", () => {
+    const session = running();
+    const error = { type: "runtime", kind: "ZeroDivisionError", message: "can't divide by 0", span: null } as const;
+    session.handle({ type: "sketch", now: 0.5, message: { type: "error", run: 1, error } });
+    const out = session.handle({ type: "layout", now: 1, layout, sketchSize: { width: 1333, height: 1000 } });
+    expect(out.sketch).toEqual([{ type: "start", run: 2, js: expect.any(String), natives: [] }]);
+  });
+
+  test("a layout that leaves the sketch's size the same, to the app px, doesn't restart it", () => {
+    const session = running();
+    const corners = { ...layout, corners: [{ name: "bottom-right" as const, x: 800, y: 600, radius: 105 }] };
+    expect(session.handle({ type: "layout", now: 1, layout: corners, sketchSize: { width: 666.8, height: 1000.2 } }).sketch).toEqual([]);
   });
 });
