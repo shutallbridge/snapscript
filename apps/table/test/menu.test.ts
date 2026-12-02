@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { createSession, type Session } from "../src/session.ts";
 import { sketchSizeOf, tableGeometry } from "../src/layout.ts";
-import { layout, onLoad, project, table } from "./session-helpers.ts";
+import { layout, onLoad, project, table, sketchSize } from "./session-helpers.ts";
 
 const press = (session: Session, ...keys: string[]) => keys.map((key) => session.handle({ type: "key", now: 0, key }));
 const rows = (session: Session) => session.scene.menu?.rows.map((r) => (r.value === null ? r.label : `${r.label}: ${r.value}`));
@@ -10,7 +10,7 @@ const chosen = (session: Session) => session.scene.menu?.rows.find((r) => r.chos
 
 describe("the settings menu", () => {
   test("is closed until , opens it at its sections, with Reset all settings last", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     expect(session.scene.menu).toBeNull();
     press(session, ",");
     expect(session.scene.menu?.title).toBe("Settings");
@@ -19,7 +19,7 @@ describe("the settings menu", () => {
   });
 
   test("↑↓ choose a section, wrapping round; Enter opens it, with units on its values", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     press(session, ",", "ArrowUp");
     expect(chosen(session)).toBe("Reset all settings");
     press(session, "ArrowDown", "ArrowDown");
@@ -30,7 +30,7 @@ describe("the settings menu", () => {
   });
 
   test("←→ change the chosen setting, which goes out to be kept, and stop at the ends", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     press(session, ",", "Enter");
     const [out] = press(session, "ArrowRight");
     expect(out!.settings).toMatchObject({ splitPercent: 55 });
@@ -43,7 +43,7 @@ describe("the settings menu", () => {
   });
 
   test("Esc goes back to the sections at the section it left, then closes", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     press(session, ",", "ArrowDown", "ArrowDown", "Enter");
     expect(session.scene.menu?.title).toBe("Textbook pages");
     expect(rows(session)).toEqual(["Dark band: 5 mm"]);
@@ -55,7 +55,7 @@ describe("the settings menu", () => {
   });
 
   test("keys do nothing to settings while it's closed, and , closes it from either level", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     expect(press(session, "ArrowRight", "Enter").map((o) => o.settings)).toEqual([null, null]);
     expect(session.scene.menu).toBeNull();
     press(session, ",", "Enter", ",");
@@ -65,7 +65,7 @@ describe("the settings menu", () => {
   });
 
   test("Read-back is the only Debug setting", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     press(session, ",", "ArrowUp", "ArrowUp", "Enter", "ArrowRight");
     expect(session.scene.menu?.title).toBe("Debug");
     expect(rows(session)).toEqual(["Read-back on every card: On"]);
@@ -77,7 +77,7 @@ describe("the work-area width", () => {
   // A 16:9 picture over a table 600 mm deep is 1066.7 mm wide: 15/16 of it is 1000 mm.
   const screen = { width: 1920, height: 1080 };
   const opened = (mmPerProjectorHeight: number) => {
-    const session = createSession({ project, layout: tableGeometry(screen, mmPerProjectorHeight).layout, projectorAspect: 16 / 9 });
+    const session = createSession({ sketchSize, project, layout: tableGeometry(screen, mmPerProjectorHeight).layout, projectorAspect: 16 / 9 });
     press(session, ",", "Enter", "ArrowUp");
     expect(chosen(session)).toBe("Work area width");
     return session;
@@ -115,7 +115,7 @@ describe("the work-area width", () => {
 describe("Reset all settings", () => {
   /** A session with the coding space at 60% and the menu at the reset row. */
   function changed() {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     press(session, ",", "Enter", "ArrowRight", "ArrowRight", "Escape", "ArrowUp");
     expect(session.scene.settings.splitPercent).toBe(60);
     return session;
@@ -133,7 +133,7 @@ describe("Reset all settings", () => {
   });
 
   test("resets the work-area width to 16/16", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     press(session, ",", "Enter", "ArrowUp", "ArrowLeft", "ArrowLeft", "Escape", "ArrowUp");
     expect(session.scene.settings.workAreaSixteenths).toBe(14);
     press(session, "Enter", "Enter");
@@ -149,7 +149,7 @@ describe("Reset all settings", () => {
 
 describe("settings from their file", () => {
   test("the session starts with the settings it's given", () => {
-    const session = createSession({ project, layout, tableSettings: { ...createSession({ project, layout }).scene.settings, splitPercent: 65 } });
+    const session = createSession({ sketchSize, project, layout, tableSettings: { ...createSession({ sketchSize, project, layout }).scene.settings, splitPercent: 65 } });
     press(session, ",", "Enter");
     expect(rows(session)![0]).toBe("Coding space width: 65%");
   });

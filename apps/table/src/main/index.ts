@@ -179,8 +179,13 @@ function setSettings(next: TableSettings): void {
   if (moved) void sketchView.sent.then(() => sketchView.view.webContents.send("sketch at", settings.sketchAt));
   if (relaid) {
     setGeometry(geometry.workArea.height);
-    handle({ type: "layout", now: now(), layout: geometry.layout, sketchSize: sketchSizeOf(geometry) });
+    relayout();
   }
+}
+
+/** Tells the session the new geometry, with the table state that brought it when there is one. */
+function relayout(state?: TableState): void {
+  handle({ type: "layout", now: now(), layout: geometry.layout, sketchSize: sketchSizeOf(geometry), ...(state && { state }) });
 }
 
 function geometryFor(mmPerProjectorHeight: number): TableGeometry {
@@ -205,7 +210,8 @@ function onVision(message: unknown): void {
   const state = m as TableState;
   if (state.mm_per_projector_height !== geometry.workArea.height) {
     setGeometry(state.mm_per_projector_height);
-    handle({ type: "layout", now: now(), layout: geometry.layout, sketchSize: sketchSizeOf(geometry) });
+    // The state with its layout, in one event: the old state is never read against the new layout (#213 story 28).
+    return relayout(state);
   }
   handle({ type: "table", now: now(), state });
 }

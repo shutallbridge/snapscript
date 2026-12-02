@@ -1,7 +1,7 @@
 // The table's layout (#114): two windows, the coding space left and the canvas space right, and
 // four fixed corners, in table mm, in a work area centred in the picture (#207). The vision service
-// gives positions in table mm from the projected image's top-left, and every table state says how
-// many mm the image's height covers, so everything here is offset by the work area's left edge.
+// gives positions in table mm from the picture's top-left, and every table state says how
+// many mm the picture's height covers, so everything here is offset by the work area's left edge.
 import type { Layout, Rect } from "@snapscript/table-reader";
 
 /** 1U on the table, in mm. */
@@ -43,6 +43,19 @@ export interface TableGeometry {
   fullScreen: boolean;
 }
 
+/** The work area's edges, in projector heights from the picture's left edge. */
+export interface WorkAreaEdges {
+  left: number;
+  right: number;
+}
+
+/** The work area's edges for a picture `aspect` projector heights wide: its `sixteenths` of the width, centred. */
+export function workAreaEdges(aspect: number, sixteenths: number): WorkAreaEdges {
+  const width = (aspect * sixteenths) / 16;
+  const left = (aspect - width) / 2;
+  return { left, right: left + width };
+}
+
 export function tableGeometry(
   screen: { width: number; height: number },
   mmPerProjectorHeight: number,
@@ -51,9 +64,9 @@ export function tableGeometry(
   const s = { ...defaultLayoutSettings, ...settings };
   const pxPerMm = screen.height / mmPerProjectorHeight;
   const height = mmPerProjectorHeight;
-  const picture = screen.width / pxPerMm;
-  const width = (picture * s.workAreaSixteenths) / 16;
-  const x = (picture - width) / 2;
+  const edges = workAreaEdges(screen.width / screen.height, s.workAreaSixteenths);
+  const x = edges.left * height;
+  const width = (edges.right - edges.left) * height;
   const split = (width * s.splitPercent) / 100;
   const radius = s.cornerU * U_MM;
   const left = Math.round(x * pxPerMm);

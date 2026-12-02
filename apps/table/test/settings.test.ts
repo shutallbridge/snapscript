@@ -6,20 +6,20 @@ import { describe, expect, test } from "vitest";
 import { createSession } from "../src/session.ts";
 import { loadSettings, saveSettings } from "../src/settings-file.ts";
 import { defaultTableSettings } from "../src/settings.ts";
-import { layout, project } from "./session-helpers.ts";
+import { layout, project, sketchSize } from "./session-helpers.ts";
 
 const file = (): string => join(mkdtempSync(join(tmpdir(), "settings-")), "state", "settings.json");
 
 describe("the settings file", () => {
   test("settings the menu changed survive a restart", () => {
     const path = file();
-    const before = createSession({ project, layout, tableSettings: loadSettings(path) });
+    const before = createSession({ sketchSize, project, layout, tableSettings: loadSettings(path) });
     for (const key of [",", "Enter", "ArrowLeft", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowLeft", "Escape", "ArrowUp", "ArrowUp", "Enter", "ArrowRight"]) {
       const out = before.handle({ type: "key", now: 0, key });
       if (out.settings) saveSettings(path, out.settings);
     }
 
-    const after = createSession({ project, layout, tableSettings: loadSettings(path) });
+    const after = createSession({ sketchSize, project, layout, tableSettings: loadSettings(path) });
     expect(after.scene.settings).toEqual({ ...defaultTableSettings, splitPercent: 45, fullScreen: true, workAreaSixteenths: 15, readBack: true });
   });
 

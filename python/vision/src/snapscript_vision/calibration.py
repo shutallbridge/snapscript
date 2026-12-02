@@ -9,8 +9,9 @@ result back on it (every client sees both):
 
 Step 1, clear the table. `left` and `right` are the work area's edges, in projector heights from the picture's left
 edge (#217): the markers go between them, so none falls off a table narrower than the picture. The answer is the 12
-markers to project, in 4 columns spread evenly between the edges and 3 rows: centre (`x`, `y`) and printed width (`size`, all 9 cells) in projector heights from the picture's
-top-left, upright, black on a white square `white` times the marker's width.
+markers to project, in 4 columns spread evenly between the edges and 3 rows: centre (`x`, `y`) and printed width
+(`size`, all 9 cells) in projector heights from the picture's top-left, upright, black on a white square `white`
+times the marker's width.
 
     -> {"type": "calibrate", "step": "shown"}
     <- {"type": "calibration", "step": "shown", "ok": true, "seen": 12, "of": 12, "k1": 0.031,
@@ -70,6 +71,11 @@ def fit_lens(src, dst, size):
     return best
 
 
+def _number(v):
+    """Whether a command's value is a number: JSON's true and false aren't."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 class Calibration:
     def __init__(self, path, saved: Lineup, source, detector, table, settings):
         self.path, self.saved, self.live = path, saved, saved
@@ -115,8 +121,7 @@ class Calibration:
         if len(ids) != COLS * ROWS:
             return self.no(f"the marker data has {len(ids)} calibration markers, not {COLS * ROWS}")
         left, right = cmd.get("left"), cmd.get("right")
-        number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
-        if not (number(left) and number(right)):
+        if not (_number(left) and _number(right)):
             return self.no("say the work area's left and right edges, in projector heights from the picture's left")
         if left < 0:
             return self.no("the work area's left edge is outside the picture")

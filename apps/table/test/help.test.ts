@@ -5,7 +5,7 @@ import type { Layout, TableCard } from "@snapscript/table-reader";
 import { loadProject } from "../src/project.ts";
 import { createSession } from "../src/session.ts";
 import { defaultTableSettings, type CornerAction, type CornerName } from "../src/settings.ts";
-import { marker, NUM, onLoad, project, table, U } from "./session-helpers.ts";
+import { marker, NUM, onLoad, project, table, U, sketchSize } from "./session-helpers.ts";
 
 const confetti = loadProject(fileURLToPath(new URL("../../../projects/confetti/", import.meta.url)));
 /** The lockfile's ID for one of snapscript-p5's cards. */
@@ -39,7 +39,7 @@ const onCorner = (track: number, m: number, text?: string): TableCard => at(trac
 
 describe("what the help box says", () => {
   test("a library card shows its label, its sentence and a line per value, in the order the cards sit", () => {
-    const session = createSession({ project: confetti, layout });
+    const session = createSession({ sketchSize, project: confetti, layout });
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, p5Card("call", "rect"))) });
     expect(session.scene.help).toMatchObject({
       label: "rect",
@@ -54,7 +54,7 @@ describe("names ignore case (ADR 0008)", () => {
     const id = p5Card("call", "rect");
     const entry = confetti.lockfile.get(id)!;
     const lockfile = new Map(confetti.lockfile).set(id, { ...entry, name: "RECT" } as typeof entry);
-    const session = createSession({ project: { ...confetti, lockfile }, layout });
+    const session = createSession({ sketchSize, project: { ...confetti, lockfile }, layout });
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, id)) });
     expect(session.scene.help).toMatchObject({ label: "rect", sentence: expect.stringMatching(/^Draws a rectangle/) });
   });
@@ -62,7 +62,7 @@ describe("names ignore case (ADR 0008)", () => {
 
 describe("what the help box says, for language cards", () => {
   test("a builtin's help comes from core's table", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, marker("[call(random)]"))) });
     expect(session.scene.help).toMatchObject({
       label: "random",
@@ -76,7 +76,7 @@ describe("what the help box says, for language cards", () => {
     ["[repeat]", undefined, "repeat"],
     ["[num{}]", "500", "num"],
   ])("%s shows its label and No help for this card", (card, text, label) => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     const m = card === "[num{}]" ? NUM : marker(card);
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, m, text)) });
     expect(session.scene.help).toMatchObject({ label, sentence: "No help for this card", values: [] });
@@ -87,7 +87,7 @@ describe("when the help box shows", () => {
   const RANDOM = marker("[call(random)]");
 
   test("at once, and until its card has been gone for 1 s", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     expect(session.scene.help).toBeNull();
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, RANDOM)) });
     expect(session.scene.help).not.toBeNull();
@@ -103,7 +103,7 @@ describe("when the help box shows", () => {
   });
 
   test("a brief wobble, the card gone and back within 1 s, doesn't close it", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, RANDOM)) });
     session.handle({ type: "table", now: 0.5, state: table(0.5) });
     session.handle({ type: "table", now: 1.2, state: table(1.2, at(1, RANDOM, 1.6 * U, 600 - 1.4 * U, 4)) });
@@ -113,13 +113,13 @@ describe("when the help box shows", () => {
   });
 
   test("a card beside the corner, or a hand's worth of nothing, shows nothing", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, at(1, RANDOM, 4 * U, 600 - 1.5 * U)) });
     expect(session.scene.help).toBeNull();
   });
 
   test("the card shown stays while it lies there, and a second card there takes over once it's gone", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     const repeat = at(2, marker("[repeat]"), 1 * U, 600 - 2.5 * U);
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, RANDOM)) });
     session.handle({ type: "table", now: 1, state: table(1, repeat, onCorner(1, RANDOM)) });
@@ -129,7 +129,7 @@ describe("when the help box shows", () => {
   });
 
   test("laying a card on the corner restarts nothing", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 4 * U, 30, "1")) });
     const laid = session.handle({ type: "table", now: 1, state: table(1, ...onLoad(1, 4 * U, 30, "1"), onCorner(9, RANDOM)) });
     expect(laid.sketch).toEqual([]);
@@ -153,7 +153,7 @@ describe("where the help box goes", () => {
   test.each([0, 30, 45, 90, 135, 180, 225, 270, 315, -20])(
     "it sits along the bottom, 0.5U clear of the circle and 1U clear of a 4U card at %i°",
     (angle) => {
-      const session = createSession({ project: confetti, layout });
+      const session = createSession({ sketchSize, project: confetti, layout });
       const c = at(1, p5Card("call", "createCanvas"), 1.5 * U, 600 - 1.5 * U, angle);
       session.handle({ type: "table", now: 0, state: table(0, c) });
       const box = session.scene.help!;
@@ -164,7 +164,7 @@ describe("where the help box goes", () => {
   );
 
   test("with a short card upright it hugs the circle", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, at(1, marker("[call(random)]"), U, 600 - 1.5 * U)) });
     expect(session.scene.help!.x).toBeCloseTo(R + 0.5 * U);
   });
@@ -175,13 +175,13 @@ describe("the Corners settings", () => {
   const corners = (set: Partial<Record<CornerName, CornerAction>>) => ({ ...defaultTableSettings, corners: { ...defaultTableSettings.corners, ...set } });
 
   test("with the bottom-left corner set to None, a card there shows no help", () => {
-    const session = createSession({ project, layout, tableSettings: corners({ "bottom-left": "none" }) });
+    const session = createSession({ sketchSize, project, layout, tableSettings: corners({ "bottom-left": "none" }) });
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, RANDOM)) });
     expect(session.scene.help).toBeNull();
   });
 
   test("turning it to None from the menu closes the box at once", () => {
-    const session = createSession({ project, layout });
+    const session = createSession({ sketchSize, project, layout });
     session.handle({ type: "table", now: 0, state: table(0, onCorner(1, RANDOM)) });
     // Corners is the menu's second section; its third row is Bottom-left.
     for (const key of [",", "ArrowDown", "Enter", "ArrowDown", "ArrowDown", "ArrowLeft"]) session.handle({ type: "key", now: 1, key });
@@ -190,7 +190,7 @@ describe("the Corners settings", () => {
   });
 
   test("a corner set to Help shows the box beside it, along its edge, growing away from the corner", () => {
-    const session = createSession({ project: confetti, layout, tableSettings: corners({ "bottom-left": "none", "top-right": "help" }) });
+    const session = createSession({ sketchSize, project: confetti, layout, tableSettings: corners({ "bottom-left": "none", "top-right": "help" }) });
     const c = at(1, p5Card("call", "createCanvas"), 800 - 2.5 * U, 1.5 * U, 0);
     session.handle({ type: "table", now: 0, state: table(0, c) });
     const box = session.scene.help!;
