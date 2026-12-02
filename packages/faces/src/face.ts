@@ -19,7 +19,7 @@ export interface Card {
  * - `sheet`: a sheet to print, at true size: marker, stripe, paper tabs and the cut line.
  * - `mini`: a mini card in a page's running text, only as long as its text, with a grey dot for its marker.
  * - `stand-in`: a virtual card standing in for a real one: its real face, a dark marker zone (20% white) and a white bracket.
- * - `guide`: a virtual card showing which card goes here: its colour at 20%, a solid label, its value in Kalam, a grey dot.
+ * - `guide`: a virtual card showing which card goes here: its colour at 20%, a solid label, its value in Kalam, nothing in its marker zone.
  */
 export type Use = "sheet" | "mini" | "stand-in" | "guide";
 
@@ -179,22 +179,26 @@ function sheet(card: Card, side: Side, c: Colors, w: number): string {
   );
 }
 
-/** The marker zone's white bracket: top, left and bottom, open to the card. */
-function bracket(edge: number, opacity: number): string {
+/**
+ * A white bracket one marker zone long: top, left and bottom, open to the card, its left edge at `x`.
+ * A stand-in's frames its marker zone; a guide's starts right of it, so nothing lights a real card's marker.
+ */
+function bracket(x: number, edge: number, opacity: number): string {
   const t = edge / 2;
   return (
-    `<path data-part="bracket" d="M${MZ} ${mm(t)} H${mm(t)} V${mm(H - t)} H${MZ}" fill="none" stroke="#ffffff" ` +
+    `<path data-part="bracket" d="M${mm(x + MZ)} ${mm(t)} H${mm(x + t)} V${mm(H - t)} H${mm(x + MZ)}" fill="none" stroke="#ffffff" ` +
     `stroke-width="${mm(edge)}" stroke-opacity="${opacity}"/>`
   );
 }
 
-/** Where a guide's marker would go: a grey dot, never a marker the camera could read. */
+/** Where a mini card's marker would go: a grey dot, never a marker the camera could read. */
 const dot = (cx: number, cy: number, r: number, fill: string): string =>
   `<circle data-part="dot" cx="${mm(cx)}" cy="${mm(cy)}" r="${mm(r)}" fill="${fill}"/>`;
 
 /** The card feedback looks (#129). A stand-in's marker zone is dark, so a real card's marker laid on it still reads. */
 const STAND_IN = { markerZone: "#333333", bracketMm: 1.5 };
-const GUIDE = { tintOpacity: 0.2, bracketMm: 1, bracketOpacity: 0.2, colorBarMm: 3, light: "#e4e4e7", dot: "#71717a", dotR: 2.5 };
+/** A guide draws nothing in its marker zone, so a real card laid on it reads at once (#179). */
+const GUIDE = { tintOpacity: 0.2, bracketMm: 1, bracketOpacity: 0.2, colorBarMm: 3, light: "#e4e4e7" };
 
 function virtual(use: "stand-in" | "guide", side: Side, c: Colors, written: string, w: number): string {
   if (use === "stand-in") {
@@ -203,7 +207,7 @@ function virtual(use: "stand-in" | "guide", side: Side, c: Colors, written: stri
       rect(MZ, 0, w - MZ, H, c.tint, "tint") +
       rect(MZ, 0, SHEET.stripeMm, H, c.stripe, "stripe") +
       mainArea(side, w, c.label, "#ffffff", written, "#000000") +
-      bracket(STAND_IN.bracketMm, 1)
+      bracket(0, STAND_IN.bracketMm, 1)
     );
   }
   // A color card's name is drawn light on the dark table, its colour a solid bar.
@@ -212,8 +216,7 @@ function virtual(use: "stand-in" | "guide", side: Side, c: Colors, written: stri
     rect(MZ, 0, w - MZ, H, c.tint, "tint", ` fill-opacity="${GUIDE.tintOpacity}"`) +
     (isColor && side.label ? rect(MZ, 0, GUIDE.colorBarMm, H, c.tint, "stripe") : "") +
     mainArea(side, w, isColor ? GUIDE.light : c.stripe, null, written, GUIDE.light) +
-    bracket(GUIDE.bracketMm, GUIDE.bracketOpacity) +
-    dot(MZ / 2, H / 2, GUIDE.dotR, GUIDE.dot)
+    bracket(MZ, GUIDE.bracketMm, GUIDE.bracketOpacity)
   );
 }
 
