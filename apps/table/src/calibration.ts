@@ -21,7 +21,8 @@ export interface ProjectedMarker {
 
 /** A command to the vision service. */
 export type VisionCommand =
-  | { type: "calibrate"; step: "clear"; aspect: number }
+  /** `left` and `right`: the work area's edges, in projector heights from the picture's left edge. */
+  | { type: "calibrate"; step: "clear"; left: number; right: number }
   | { type: "calibrate"; step: "shown" | "ruler" | "save" | "keep" };
 
 /** A calibration step's result from the vision service. */
@@ -66,7 +67,8 @@ export interface Calibration {
   readonly active: boolean;
   /** When it next needs a tick, or `null`. */
   readonly wakeAt: number | null;
-  start(): void;
+  /** Starts at step 1, its markers between the work area's edges, in projector heights from the picture's left. */
+  start(edges: { left: number; right: number }): void;
   key(key: string): VisionCommand[];
   result(result: CalibrationResult, now: number): VisionCommand[];
   tick(now: number): VisionCommand[];
@@ -91,8 +93,9 @@ const rect = (cx: number, cy: number, width: number, height: number, angle = 0):
 /** A card's face, by its marker's centre and angle: from the marker zone's end to the card's, never on the marker zone. */
 const faceOutline = (c: TableCard, length: number): Point[] => corners(onSheet(c, SHEET.markerZoneMm, length * SHEET.unitMm - SHEET.markerZoneMm));
 
-export function createCalibration(aspect: number, settings: CalibrationSettings = defaultCalibrationSettings): Calibration {
+export function createCalibration(settings: CalibrationSettings = defaultCalibrationSettings): Calibration {
   let state: State = { step: "off" };
+  let edges = { left: 0, right: 0 };
   /** Whether the service has had a step since calibration started, so Esc must have it keep the old line-up. */
   let told = false;
   const send = (command: VisionCommand): VisionCommand[] => {
@@ -113,7 +116,8 @@ export function createCalibration(aspect: number, settings: CalibrationSettings 
     get wakeAt() {
       return state.step === "markers" ? state.shownAt : null;
     },
-    start() {
+    start(workArea) {
+      edges = { left: workArea.left, right: workArea.right };
       state = { step: "clear", waiting: false, error: null };
       told = false;
     },
@@ -123,7 +127,7 @@ export function createCalibration(aspect: number, settings: CalibrationSettings 
       if (key !== "Enter") return [];
       if (state.step === "clear" && !state.waiting) {
         state = { ...state, waiting: true, error: null };
-        return send({ type: "calibrate", step: "clear", aspect });
+        return send({ type: "calibrate", step: "clear", ...edges });
       }
       if (state.step === "ruler" && !state.waiting) {
         state = { ...state, waiting: true, error: null };
