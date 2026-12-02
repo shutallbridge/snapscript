@@ -2,6 +2,7 @@
 // menu, kept in a file on the Pi across restarts (settings-file.ts). The session's timings aren't
 // here: they are the rig's to tune in code, as the reader's thresholds are. No Node here: the table
 // view reads the defaults too.
+import { workAreaEdges } from "./layout.ts";
 
 export type CornerName = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 export type CornerAction = "none" | "help";
@@ -39,10 +40,12 @@ export const defaultTableSettings: TableSettings = {
   readBack: false,
 };
 
-/** What a row's text may need besides its value: the picture's width at the current scale. */
+/** What a row's text may need besides its value: the picture's shape and its scale. */
 export interface RowContext {
-  /** The whole projector picture's width, in table mm. */
-  pictureWidthMm: number;
+  /** The projector picture's width over its height. */
+  projectorAspect: number;
+  /** How many table mm the picture's height covers. */
+  mmPerProjectorHeight: number;
 }
 
 /** A setting the menu changes: its row's label, its choices in order, and how a choice reads. */
@@ -105,7 +108,10 @@ export const sections: Section[] = [
       setting("splitPercent", "Coding space width", [30, 35, 40, 45, 50, 55, 60, 65, 70], unit("%")),
       setting("fullScreen", "Full screen", [false, true], onOff),
       setting("sketchAt", "Sketch", ["centre", "top-left"], (v) => (v === "centre" ? "Centred" : "Top-left")),
-      setting("workAreaSixteenths", "Work area width", [12, 13, 14, 15, 16], (v, c) => `${v}/16 (${Math.round((c.pictureWidthMm * v) / 16)} mm)`),
+      setting("workAreaSixteenths", "Work area width", [12, 13, 14, 15, 16], (v, c) => {
+        const { left, right } = workAreaEdges(c.projectorAspect, v);
+        return `${v}/16 (${Math.round((right - left) * c.mmPerProjectorHeight)} mm)`;
+      }),
     ],
   },
   {

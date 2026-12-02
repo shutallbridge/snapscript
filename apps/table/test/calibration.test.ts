@@ -2,7 +2,7 @@
 // command to the vision service with its result, and what the table view draws at each.
 import { describe, expect, test } from "vitest";
 import { createSession, type Session } from "../src/session.ts";
-import { card, layout, onLoad, PRINT, project, table } from "./session-helpers.ts";
+import { card, layout, onLoad, PRINT, project, table, sketchSize } from "./session-helpers.ts";
 
 const ASPECT = 16 / 9;
 const key = (session: Session, key: string, now = 0) => session.handle({ type: "key", now, key });
@@ -23,7 +23,7 @@ const SIZE = {
 
 /** A session with the menu at Rig's Calibrate row. */
 function atCalibrate(): Session {
-  const session = createSession({ project, layout, projectorAspect: ASPECT });
+  const session = createSession({ sketchSize, project, layout, projectorAspect: ASPECT });
   for (const k of [",", "ArrowUp", "ArrowUp", "ArrowUp", "Enter"]) key(session, k);
   expect(session.scene.menu?.title).toBe("Rig");
   expect(session.scene.menu?.rows).toEqual([{ label: "Calibrate", value: null, chosen: true }]);
@@ -68,7 +68,7 @@ describe("calibration's steps", () => {
   });
 
   test("step 1: the edges follow the work-area width as it is when calibration starts", () => {
-    const session = createSession({ project, layout, projectorAspect: ASPECT });
+    const session = createSession({ sketchSize, project, layout, projectorAspect: ASPECT });
     // Windows' work-area width down to 15/16, then Rig's Calibrate.
     for (const k of [",", "Enter", "ArrowUp", "ArrowLeft", "Escape", "ArrowUp", "ArrowUp", "ArrowUp", "Enter"]) key(session, k);
     expect(session.scene.settings.workAreaSixteenths).toBe(15);
@@ -164,7 +164,7 @@ describe("calibration's steps", () => {
 
 describe("the program during calibration", () => {
   test("clearing the table for calibration doesn't restart the run; once it ends, the table is read again", () => {
-    const session = createSession({ project, layout, projectorAspect: ASPECT });
+    const session = createSession({ sketchSize, project, layout, projectorAspect: ASPECT });
     session.handle({ type: "table", now: 0, state: table(0, ...onLoad(1, 30, 30, "1")) });
     session.handle({ type: "sketch", now: 0.1, message: { type: "frame", run: 1 } });
     for (const k of [",", "ArrowUp", "ArrowUp", "ArrowUp", "Enter", "Enter"]) key(session, k, 0.5);

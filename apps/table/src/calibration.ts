@@ -6,6 +6,7 @@
 //   3. The check view outlines every card's face and the ruler page. Enter saves; Esc keeps the old line-up.
 import { SHEET } from "@snapscript/faces";
 import type { Layout, TableCard } from "@snapscript/table-reader";
+import type { WorkAreaEdges } from "./layout.ts";
 import { centred, corners, onSheet } from "./pose.ts";
 
 /** A point on the table, in mm. */
@@ -22,7 +23,7 @@ export interface ProjectedMarker {
 /** A command to the vision service. */
 export type VisionCommand =
   /** `left` and `right`: the work area's edges, in projector heights from the picture's left edge. */
-  | { type: "calibrate"; step: "clear"; left: number; right: number }
+  | ({ type: "calibrate"; step: "clear" } & WorkAreaEdges)
   | { type: "calibrate"; step: "shown" | "ruler" | "save" | "keep" };
 
 /** A calibration step's result from the vision service. */
@@ -68,7 +69,7 @@ export interface Calibration {
   /** When it next needs a tick, or `null`. */
   readonly wakeAt: number | null;
   /** Starts at step 1, its markers between the work area's edges, in projector heights from the picture's left. */
-  start(edges: { left: number; right: number }): void;
+  start(edges: WorkAreaEdges): void;
   key(key: string): VisionCommand[];
   result(result: CalibrationResult, now: number): VisionCommand[];
   tick(now: number): VisionCommand[];
@@ -95,7 +96,7 @@ const faceOutline = (c: TableCard, length: number): Point[] => corners(onSheet(c
 
 export function createCalibration(settings: CalibrationSettings = defaultCalibrationSettings): Calibration {
   let state: State = { step: "off" };
-  let edges = { left: 0, right: 0 };
+  let workArea: WorkAreaEdges = { left: 0, right: 0 };
   /** Whether the service has had a step since calibration started, so Esc must have it keep the old line-up. */
   let told = false;
   const send = (command: VisionCommand): VisionCommand[] => {
@@ -116,8 +117,8 @@ export function createCalibration(settings: CalibrationSettings = defaultCalibra
     get wakeAt() {
       return state.step === "markers" ? state.shownAt : null;
     },
-    start(workArea) {
-      edges = { left: workArea.left, right: workArea.right };
+    start(edges) {
+      workArea = { left: edges.left, right: edges.right };
       state = { step: "clear", waiting: false, error: null };
       told = false;
     },
@@ -127,7 +128,7 @@ export function createCalibration(settings: CalibrationSettings = defaultCalibra
       if (key !== "Enter") return [];
       if (state.step === "clear" && !state.waiting) {
         state = { ...state, waiting: true, error: null };
-        return send({ type: "calibrate", step: "clear", ...edges });
+        return send({ type: "calibrate", step: "clear", ...workArea });
       }
       if (state.step === "ruler" && !state.waiting) {
         state = { ...state, waiting: true, error: null };

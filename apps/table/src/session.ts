@@ -27,7 +27,7 @@ import { createHandwriting, type HandwritingView } from "./handwriting.ts";
 import { createHelpCorner, type HelpBox } from "./help.ts";
 import type { Project } from "./project.ts";
 import { defaultTableSettings, type TableSettings } from "./settings.ts";
-import { tableGeometry } from "./layout.ts";
+import { workAreaEdges } from "./layout.ts";
 
 /** What the session needs of a loaded project. */
 export type SessionProject = Pick<Project, "entry" | "loader" | "lockfile" | "languageMarkers" | "cards" | "pages">;
@@ -55,7 +55,7 @@ export interface SessionOptions {
   project: SessionProject;
   layout: Layout;
   /** The sketch's size at the start: see the layout event. */
-  sketchSize?: SketchSize;
+  sketchSize: SketchSize;
   settings?: Partial<SessionSettings>;
   /** The settings menu's settings, as kept in their file. */
   tableSettings?: TableSettings;
@@ -89,10 +89,11 @@ export type SessionEvent =
   | { type: "tick"; now: number }
   /**
    * The windows changed (resized, or the table's size in mm came with a state): the last state is
-   * read again with them. A change to the sketch's size, which full screen changes without moving
-   * the windows, restarts the newest run.
+   * read again with them, or `state` is, the one that came with a new size in mm, in place of a table
+   * event after it. A change to the sketch's size, which full screen changes without moving the
+   * windows, restarts the newest run, once, with any change that state makes to the program.
    */
-  | { type: "layout"; now: number; layout: Layout; sketchSize: SketchSize }
+  | { type: "layout"; now: number; layout: Layout; sketchSize: SketchSize; state?: TableState }
   /** A key on the facilitator's keyboard, by its `KeyboardEvent.key` (",", "ArrowUp", "Enter", "Escape" …). */
   | { type: "key"; now: number; key: string }
   /** What the vision service said that isn't a table state: a calibration step's result. */
@@ -216,7 +217,7 @@ const sameSize = (a: SketchSize, b: SketchSize): boolean => Math.round(a.width) 
 export function createSession(options: SessionOptions): Session {
   const { project } = options;
   let layout = options.layout;
-  let sketchSize = options.sketchSize ?? null;
+  let sketchSize = options.sketchSize;
   const settings: SessionSettings = { ...defaultSessionSettings, ...options.settings };
   let reader: ReaderState = initialState(project.entry.text);
   let runs = 0;
@@ -408,8 +409,11 @@ export function createSession(options: SessionOptions): Session {
       else if (event.type === "sketch") onSketch(event.message, event.now, sketch);
       else if (event.type === "layout") {
         layout = event.layout;
-        if (last && !calibrating) onTable(last.state, event.now, sketch);
-        const resized = sketchSize !== null && !sameSize(sketchSize, event.sketchSize);
+        // A new scale's state comes with its layout, so the old state is never read against it: one restart, not two.
+        if (event.state) latest = event.state;
+        const state = event.state ?? last?.state;
+        if (state && !calibrating) onTable(state, event.now, sketch);
+        const resized = !sameSize(sketchSize, event.sketchSize);
         sketchSize = event.sketchSize;
         // As a change to the text does, unless the text changed too or the run froze.
         if (resized && newest && !frozen && !pending) pending = { program: newest.program, buffer: newest.buffer };
@@ -424,9 +428,7 @@ export function createSession(options: SessionOptions): Session {
           }
           if (r?.action === "calibrate") {
             menu.close();
-            // The work area in projector heights: no scale needed, only the share and the aspect.
-            const { x, width } = tableGeometry({ width: projectorAspect, height: 1 }, 1, { workAreaSixteenths: tableSettings.workAreaSixteenths }).workArea;
-            calibration.start({ left: x, right: x + width });
+            calibration.start(workAreaEdges(projectorAspect, tableSettings.workAreaSixteenths));
           }
         }
       }
@@ -454,7 +456,7 @@ export function createSession(options: SessionOptions): Session {
         pages: guides.pages,
         status: [...(handwritingView.status ? [handwritingView.status] : []), ...guides.status],
         // The layout is the picture's full depth: a projector height in mm.
-        menu: menu.view(tableSettings, { pictureWidthMm: layout.codingSpace.height * projectorAspect }),
+        menu: menu.view(tableSettings, { projectorAspect, mmPerProjectorHeight: layout.codingSpace.height }),
         calibration: calibration.view(layout, latest?.cards ?? [], knownLengthOf),
         settings: tableSettings,
         help: help.box,
