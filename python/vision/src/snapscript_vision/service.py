@@ -41,7 +41,6 @@ import argparse
 import sys
 from pathlib import Path
 
-
 from pupil_apriltags import Detector
 
 from . import markers as markers_mod
