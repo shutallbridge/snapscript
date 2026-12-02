@@ -59,11 +59,26 @@ describe("calibration's steps", () => {
     expect(session.scene.calibration!.lines).toContain("Clear the table: take every card and page off, then press Enter.");
   });
 
-  test("step 1: Enter asks the service where the 12 markers go, with the projector's aspect", () => {
+  test("step 1: Enter asks the service where the 12 markers go, between the work area's edges", () => {
     const session = atCalibrate();
     key(session, "Enter");
-    expect(key(session, "Enter", 1).vision).toEqual([{ type: "calibrate", step: "clear", aspect: ASPECT }]);
+    // 16/16: the whole 16:9 picture, 0 to 1.778 projector heights.
+    expect(key(session, "Enter", 1).vision).toEqual([{ type: "calibrate", step: "clear", left: 0, right: ASPECT }]);
     expect(key(session, "Enter", 1.1).vision).toEqual([]);
+  });
+
+  test("step 1: the edges follow the work-area width as it is when calibration starts", () => {
+    const session = createSession({ project, layout, projectorAspect: ASPECT });
+    // Windows' work-area width down to 15/16, then Rig's Calibrate.
+    for (const k of [",", "Enter", "ArrowUp", "ArrowLeft", "Escape", "ArrowUp", "ArrowUp", "ArrowUp", "Enter"]) key(session, k);
+    expect(session.scene.settings.workAreaSixteenths).toBe(15);
+    expect(session.scene.menu?.title).toBe("Rig");
+    key(session, "Enter");
+    const [clear] = key(session, "Enter", 1).vision as unknown as [{ left: number; right: number }];
+    expect(clear).toMatchObject({ type: "calibrate", step: "clear" });
+    expect(clear.left).toBeCloseTo(0.0556, 4); // 1/32 of 16/9
+    expect(clear.right).toBeCloseTo(1.7222, 4);
+    expect(clear).not.toHaveProperty("aspect");
   });
 
   test("step 1: the markers are drawn where the service says, and said to be shown once they've had time to show", () => {
@@ -88,7 +103,7 @@ describe("calibration's steps", () => {
     result(session, 2, { step: "shown", ok: false, why: "saw 7 of the 12 markers", seen: 7, of: 12 });
     expect(session.scene.calibration).toMatchObject({ step: "clear" });
     expect(session.scene.calibration!.lines).toContain("That didn't work: saw 7 of the 12 markers.");
-    expect(key(session, "Enter", 3).vision).toEqual([{ type: "calibrate", step: "clear", aspect: ASPECT }]);
+    expect(key(session, "Enter", 3).vision).toEqual([{ type: "calibrate", step: "clear", left: 0, right: ASPECT }]);
   });
 
   test("step 2: the ruler page's box is drawn, A4 landscape in the middle of the table, and Enter measures it", () => {

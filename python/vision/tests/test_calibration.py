@@ -8,9 +8,12 @@
 
 import json
 
+import pytest
+
 from calibration_harness import (ASPECT, CALIBRATION, MM_PER_PH, ROOM, RULER_MM, Service, World, card_at)
 from vision_harness import Card, write_lineup
 
+WHOLE = {"left": 0.0, "right": ASPECT}  # a work area the whole picture wide, in projector heights
 OLD_MM_PER_PH = 270.0   # the old line-up's size: 8% off the drawn projector's true 250
 
 
@@ -30,7 +33,7 @@ def show(world, markers):
 
 
 def through_step_2(svc, world, ruler=(190.0, 120.0, 1.0)):
-    step1 = svc.calibrate("clear", aspect=ASPECT)
+    step1 = svc.calibrate("clear", **WHOLE)
     show(world, step1["markers"])
     fit = svc.calibrate("shown")
     world.set(shows=[], ruler={"x": ruler[0], "y": ruler[1], "angle": ruler[2], "mm": RULER_MM})
@@ -42,7 +45,7 @@ def through_step_2(svc, world, ruler=(190.0, 120.0, 1.0)):
 def test_step_1_says_which_markers_to_project_and_where(tmp_path):
     world = World(tmp_path)
     with Service(tmp_path, f"world:{world.path}", old_lineup(tmp_path)) as svc:
-        res = svc.calibrate("clear", aspect=ASPECT)
+        res = svc.calibrate("clear", **WHOLE)
 
     assert res["ok"] is True
     assert sorted(m["marker"] for m in res["markers"]) == CALIBRATION
@@ -53,10 +56,40 @@ def test_step_1_says_which_markers_to_project_and_where(tmp_path):
     assert xs[-1] - xs[0] > 0.7 * ASPECT and ys[-1] - ys[0] > 0.7  # spread out to the table's edges
 
 
+def test_step_1_spreads_its_markers_between_the_work_areas_edges(tmp_path):
+    world = World(tmp_path)
+    with Service(tmp_path, f"world:{world.path}", old_lineup(tmp_path)) as svc:
+        res = svc.calibrate("clear", left=0.2, right=1.3)
+
+    assert res["ok"] is True and len(res["markers"]) == 12
+    # 4 columns from 0.1 inside the left edge to 0.1 inside the right, evenly; the 3 rows as before.
+    assert sorted({m["x"] for m in res["markers"]}) == pytest.approx([0.3, 0.6, 0.9, 1.2])
+    assert sorted({m["y"] for m in res["markers"]}) == pytest.approx([0.1, 0.5, 0.9])
+    assert all(sum(1 for m in res["markers"] if m["x"] == x) == 3 for x in {m["x"] for m in res["markers"]})
+
+
+@pytest.mark.parametrize("edges", [
+    {},                                  # missing
+    {"left": 0.2},                       # one edge only
+    {"left": "0.2", "right": 1.3},       # not a number
+    {"left": 1.3, "right": 0.2},         # out of order
+    {"left": -0.1, "right": 1.3},        # past the picture's left edge
+    {"left": 0.5, "right": 0.65},        # too narrow for the inset
+])
+def test_step_1_fails_with_a_reason_on_bad_edges(tmp_path, edges):
+    world = World(tmp_path)
+    with Service(tmp_path, f"world:{world.path}", old_lineup(tmp_path)) as svc:
+        res = svc.calibrate("clear", **edges)
+        after = svc.calibrate("shown")
+
+    assert res["ok"] is False and "work area" in res["why"]
+    assert after["ok"] is False and "step 1" in after["why"]  # nothing changed
+
+
 def test_once_shown_the_markers_are_fitted_with_one_lens_term(tmp_path):
     world = World(tmp_path, k1=0.04)  # a lens that bends the picture's corners by several mm
     with Service(tmp_path, f"world:{world.path}", old_lineup(tmp_path)) as svc:
-        show(world, svc.calibrate("clear", aspect=ASPECT)["markers"])
+        show(world, svc.calibrate("clear", **WHOLE)["markers"])
         res = svc.calibrate("shown")
 
     assert res["ok"] is True
@@ -68,7 +101,7 @@ def test_once_shown_the_markers_are_fitted_with_one_lens_term(tmp_path):
 def test_step_1_fails_when_the_markers_arent_seen(tmp_path):
     world = World(tmp_path)
     with Service(tmp_path, f"world:{world.path}", old_lineup(tmp_path)) as svc:
-        svc.calibrate("clear", aspect=ASPECT)
+        svc.calibrate("clear", **WHOLE)
         res = svc.calibrate("shown")  # the projector didn't show them
 
     assert res["ok"] is False
@@ -120,7 +153,7 @@ def test_the_ruler_step_says_where_the_page_lies_by_the_new_line_up(tmp_path):
 def test_the_ruler_step_fails_without_the_page(tmp_path):
     world = World(tmp_path)
     with Service(tmp_path, f"world:{world.path}", old_lineup(tmp_path)) as svc:
-        show(world, svc.calibrate("clear", aspect=ASPECT)["markers"])
+        show(world, svc.calibrate("clear", **WHOLE)["markers"])
         svc.calibrate("shown")
         world.set(shows=[])
         res = svc.calibrate("ruler")
@@ -198,7 +231,7 @@ def test_save_before_step_2_is_refused_and_writes_nothing(tmp_path):
     lineup = old_lineup(tmp_path)
     old = lineup.read_bytes()
     with Service(tmp_path, f"world:{world.path}", lineup) as svc:
-        show(world, svc.calibrate("clear", aspect=ASPECT)["markers"])
+        show(world, svc.calibrate("clear", **WHOLE)["markers"])
         svc.calibrate("shown")
         res = svc.calibrate("save")
 

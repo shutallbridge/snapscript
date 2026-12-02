@@ -27,6 +27,7 @@ import { createHandwriting, type HandwritingView } from "./handwriting.ts";
 import { createHelpCorner, type HelpBox } from "./help.ts";
 import type { Project } from "./project.ts";
 import { defaultTableSettings, type TableSettings } from "./settings.ts";
+import { tableGeometry } from "./layout.ts";
 
 /** What the session needs of a loaded project. */
 export type SessionProject = Pick<Project, "entry" | "loader" | "lockfile" | "languageMarkers" | "cards" | "pages">;
@@ -56,7 +57,7 @@ export interface SessionOptions {
   settings?: Partial<SessionSettings>;
   /** The settings menu's settings, as kept in their file. */
   tableSettings?: TableSettings;
-  /** The projector picture's width over its height, for calibration's markers. */
+  /** The projector picture's width over its height: calibration's markers go in the work area, by it. */
   projectorAspect?: number;
 }
 
@@ -230,7 +231,7 @@ export function createSession(options: SessionOptions): Session {
   let tableSettings = options.tableSettings ?? defaultTableSettings;
   const menu = createMenu();
   const projectorAspect = options.projectorAspect ?? 16 / 9;
-  const calibration = createCalibration(projectorAspect);
+  const calibration = createCalibration();
   /** The newest table state: calibration's check view outlines its cards, and it's read once calibration ends. */
   let latest: TableState | null = null;
   /** A card's length when the project knows it: calibration outlines only those. */
@@ -401,7 +402,9 @@ export function createSession(options: SessionOptions): Session {
           }
           if (r?.action === "calibrate") {
             menu.close();
-            calibration.start();
+            // The work area in projector heights: no scale needed, only the share and the aspect.
+            const { x, width } = tableGeometry({ width: projectorAspect, height: 1 }, 1, { workAreaSixteenths: tableSettings.workAreaSixteenths }).workArea;
+            calibration.start({ left: x, right: x + width });
           }
         }
       }
